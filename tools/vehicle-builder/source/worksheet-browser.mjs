@@ -106,17 +106,67 @@ try{
   const grid=page.getByRole('region',{name:'Vehicle construction worksheet'});
   await grid.waitFor();
   await page.getByRole('heading',{name:'Live vehicle stats'}).waitFor();
-  const scope=page.locator('#worksheet-scope');
-  const scopeHeading=scope.locator('summary');
-  assert.match(await scopeHeading.innerText(),/Outside scope: new conventional builds only/);
-  await scopeHeading.click();
-  for(const phrase of [/Refits and repairs.*127–130/,/Biological vehicles.*131–136/,/orbital trajectories and rocket staging/,/flag[s]?.*Construction checks/i]){
-   assert.match(await scope.innerText(),phrase);
+  const newBuild=page.getByRole('button',{name:'New Build',exact:true});
+  const designName=page.getByRole('textbox',{name:'Vehicle name',exact:true});
+  assert.equal(await newBuild.isVisible(),true);
+  assert.equal(await page.getByRole('button',{name:'Open design',exact:true}).count(),1);
+  const firstBuild=page.getByLabel('Nominal Spaces',{exact:true});
+  const previousName=await designName.inputValue();
+  await designName.fill('Protected draft');
+  await page.getByRole('button',{name:'Save in this browser',exact:true}).click();
+  const savedBytes=await page.evaluate(()=>localStorage.getItem('traveller-forge-design'));
+  assert.ok(savedBytes.includes('Protected draft'));
+  // Browser save makes this draft clean: no confirmation is needed.
+  await newBuild.click();
+  assert.equal(await designName.inputValue(),'Untitled vehicle');
+  assert.equal(await grid.getByLabel('Cargo Spaces',{exact:true}).inputValue(),'0');
+  assert.equal(await grid.locator('[data-remove-feature]').count(),0);
+  await firstBuild.fill('21'); await firstBuild.press('Tab');
+  let message='';
+  page.once('dialog',async dialog=>{message=dialog.message();await dialog.dismiss();});
+  await newBuild.click();
+  assert.match(message,/discard unsaved edits/i);
+  assert.equal(await firstBuild.inputValue(),'21','Cancel retains current unsaved edits');
+  await page.getByRole('button',{name:'Chassis',exact:true}).click();
+  page.once('dialog',async dialog=>{await dialog.accept();});
+  await newBuild.click();
+  assert.equal(await page.locator('#nav').getAttribute('data-active'),'worksheet');
+  assert.notEqual(await firstBuild.inputValue(),'21');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('traveller-forge-design')),savedBytes);
+  await page.getByRole('button',{name:'Restore browser save',exact:true}).click();
+  assert.equal(await designName.inputValue(),'Protected draft');
+  if(width===1440){
+   // A successful import establishes a baseline, even though it is not the browser save.
+   const opened={...JSON.parse(savedBytes),name:'Opened JSON'};
+   await page.locator('#file-input').setInputFiles({name:'vehicle.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(opened))});
+   await page.getByText('Design opened',{exact:true}).waitFor();
+   assert.equal(await designName.inputValue(),'Opened JSON');
+   await newBuild.click();
+   assert.equal(await designName.inputValue(),'Untitled vehicle');
+   // Export has its own immutable file; reset must not overwrite the browser save.
+   await designName.fill('Exported variant');
+   const [exported]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save JSON',exact:true}).click()]);
+   await newBuild.click();
+   assert.equal(await designName.inputValue(),'Untitled vehicle');
+   assert.equal(JSON.parse(await readFile(await exported.path(),'utf8')).name,'Exported variant');
+   assert.equal(await page.evaluate(()=>localStorage.getItem('traveller-forge-design')),savedBytes);
   }
-  assert.equal(await scope.evaluate(el=>el.open),true);
+  await page.getByRole('button',{name:'Restore browser save',exact:true}).click();
+  await designName.fill(previousName);
+  const scope=page.locator('#worksheet-scope');
+  const scopeInfo=scope.getByRole('button',{name:'Explain what’s outside scope',exact:true});
+  assert.match(await scope.innerText(),/New conventional builds only/);
+  await scopeInfo.focus();await page.keyboard.press('Enter');
+  const scopeDialog=page.getByRole('dialog',{name:'Outside scope: new conventional builds only',exact:true});
+  await scopeDialog.waitFor();
+  for(const phrase of [/Refits and repairs.*127–130/,/Biological vehicles.*131–136/,/orbital trajectories and rocket staging/,/flag[s]?.*Construction checks/i]){
+   assert.match(await scopeDialog.innerText(),phrase);
+  }
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  await scopeHeading.click();
-  assert.equal(await scope.evaluate(el=>el.open),false);
+  if(width===1440)await page.keyboard.press('Escape');
+  else await scopeDialog.getByRole('button',{name:'Close explanation',exact:true}).click();
+  await scopeDialog.waitFor({state:'hidden'});
+  assert.equal(await scopeInfo.evaluate(el=>document.activeElement===el),true);
   // Measure the actual column rather than matching a CSS declaration.
   for (const probeWidth of (width===1440?[1440,1100,1050]:[width])) {
    await page.setViewportSize({width:probeWidth,height:1000});
