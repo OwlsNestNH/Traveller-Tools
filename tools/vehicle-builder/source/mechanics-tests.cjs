@@ -13,4 +13,28 @@ test('Empty turret includes reserved crew and quarter weapon volume',()=>{const 
 test('Personal gunport budgets hatch only and rejects wrong mount',()=>{let w={weapon:'Personal weapon (gunport)',mount:'Gunport',quantity:1};let r=run({weapons:[w]});assert.equal(r.weaponResults[0].spaces,0);assert.equal(r.weaponResults[0].cost,250);assert.ok(run({weapons:[{...w,mount:'Hardpoint'}]}).issues.some(i=>i.code==='PERSONAL_GUNPORT'));});
 test('Unmodelled components prevent a falsely valid import',()=>{const r=run({unmodelledComponents:['Unresolved Explorer Pod Brain specification']});assert.equal(r.valid,false);assert.ok(r.issues.some(i=>i.code==='UNMODELLED'&&i.message.includes('Explorer')));});
 test('Brain interface alone cannot replace a driver',()=>{assert.ok(run({crew:0,equipment:[{name:'Vehicle Brain Interface',quantity:1}]}).issues.some(i=>i.code==='OPERATOR'));});
+test('All ten chassis expose their correct built-in traits',()=>{
+ const innate={Airship:'VTOL','Grav Vehicle':'VTOL',Rotorcraft:'VTOL',Walker:'ATV'};
+ assert.equal(F.types.length,10);
+ for(const {Type} of F.types){
+  const r=run({type:Type,tl:12,spaces:20});
+  assert.deepEqual(r.chassisTraits,innate[Type]?[innate[Type]]:[],Type);
+  assert.deepEqual(r.traits,r.chassisTraits,Type);
+ }
+});
+test('Ground AFVs grant Off-Roader without fitting the feature or applying its cost',()=>{
+ const chassis={type:'Ground Vehicle',tl:9,spaces:20};
+ const bare=run(chassis),fv={...chassis,features:['AFV']};
+ const afv=run(fv),tracked=run({...chassis,features:['AFV','Tracks']});
+ assert.deepEqual(fv.features,['AFV']);
+ assert.equal(afv.total-bare.total,bare.baseCost);
+ assert.deepEqual(afv.chassisTraits,[]);
+ assert.deepEqual(afv.grantedTraits,[{trait:'Off-Roader',source:'Ground AFV',page:36}]);
+ assert.deepEqual(afv.traits,['AFV','Off-Roader']);
+ assert.deepEqual(tracked.traits,['AFV','Tracks','Off-Roader']);
+ assert.equal(afv.speed,tracked.speed);
+ assert.ok(tracked.valid);
+ assert.ok(!run({...fv,type:'Grav Vehicle'}).traits.includes('Off-Roader'));
+ assert.ok(!run({...fv,spaces:19}).traits.includes('Off-Roader'));
+});
 console.log(`${count} additional mechanical regression checks passed.`);

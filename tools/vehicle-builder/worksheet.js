@@ -57,12 +57,16 @@
     const primary = F.powers.find(x=>x.Power===state.power);
     const auxCost = auxiliary.length ? auxiliary.map(name => line(name)).filter(Boolean) : [];
     const auxBudget = auxCost.length ? auxCost.reduce((a,v)=>({cost:a.cost+v.cost,spaces:a.spaces+v.spaces}),{cost:0,spaces:0}) : undefined;
+    const chassis = `<span class="ws-description"><b>Built-in chassis traits:</b> ${esc(result.chassisTraits.join(', ') || 'None')}</span>`;
+    const granted = result.grantedTraits.length ?
+      `<ul class="ws-list">${result.grantedTraits.map(({trait,source})=>`<li>${esc(trait)} (${esc(source)})</li>`).join('')}</ul>` : label('', 'None');
     const controls = [
-      row('Vehicle type', type+nominal+tl, line('Chassis, features & customisations'), result.t.TL, result.t.Cost, selectLink('chassis','Chassis')),
+      row('Vehicle type', type+nominal+tl+chassis, line('Chassis, features & customisations'), result.t.TL, result.t.Cost, selectLink('chassis','Chassis')),
       row('Power plant', plant, line('Primary: '+state.power), primary?.TL, undefined, selectLink('power','All power settings')),
       row('Range', number('Fuel efficiency steps','efficiency','min="-3" max="3" step="1"')+number('Fuel capacity steps','fuel','min="-2" max="100" step="1"'), line('Fuel capacity'), undefined, undefined, selectLink('power','Performance')),
       row('Auxiliary drives', list(auxiliary, 'None fitted'), auxBudget, undefined, undefined, selectLink('power','Manage drives')),
-      row('Features', list(state.features, 'None fitted'), undefined, undefined, undefined, selectLink('features','Manage features')),
+      row('Fitted features', list(state.features, 'None fitted'), undefined, undefined, undefined, selectLink('features','Manage features')),
+      row('Granted traits', granted, undefined, undefined, undefined),
       row('Protection', number('Added overall armour','armour',whole), line('Added armour'), undefined, undefined, selectLink('armour','Armour & hull')),
       ...[['equipment','Core options'],['external','External options'],['internal','Interior & comfort'],['automation','Computers & automation']].map(([id, caption])=>row(caption,list(installedNames(id),'None fitted'),undefined,undefined,undefined,selectLink(id,'Manage'))),
       row('Weapon mounts', label(availableLabel(state.weapons,'mount(s)'),'None fitted'), undefined, undefined, undefined, selectLink('weapons','Manage mounts')),

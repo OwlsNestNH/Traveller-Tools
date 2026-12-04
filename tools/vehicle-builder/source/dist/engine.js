@@ -432,13 +432,18 @@ function calculate(input){
  if(s.type==='Aeroplane'&&speed<3)issue('STALL','An aeroplane must achieve at least Slow to fly.',28);
  if(s.power==='Unpowered'&&!['Aeroplane','Airship'].includes(s.type)){speed=0;cruise=0;}
  const total=ledger.reduce((a,l)=>a+l.cost,0);
- const traits=[...(t.Trait&&t.Trait!=='none'?[t.Trait]:[]),...s.features.filter(x=>['AFV','ATV','Off-Roader','Open Frame','Open-Topped','Tracks','STOL','Responsive','Unresponsive'].includes(x))];
- if(s.spaces>=200||has('Locomotive'))traits.push('Unresponsive');
+ const chassisTraits=t.Trait&&t.Trait!=='none'?[t.Trait]:[];
+ const grantedTraits=[];
+ // AFV grants the trait to a ground chassis (p36); it does not fit or charge for the optional feature.
+ if(s.type==='Ground Vehicle'&&has('AFV')&&!featureReasons('AFV',s).length)grantedTraits.push({trait:'Off-Roader',source:'Ground AFV',page:36});
+ if(s.spaces>=200)grantedTraits.push({trait:'Unresponsive',source:'Chassis size',page:25});
+ else if(has('Locomotive'))grantedTraits.push({trait:'Unresponsive',source:'Locomotive'});
+ const traits=[...chassisTraits,...s.features.filter(x=>['AFV','ATV','Off-Roader','Open Frame','Open-Topped','Tracks','STOL','Responsive','Unresponsive'].includes(x)),...grantedTraits.map(x=>x.trait)];
  const comfort=(seats,people)=>people?(seats+cp)/(s.sophont*people):null;
  const infinite=['Wind','Muscle','Grid Power','Beamed Power'].includes(s.power)||primary.years>0||(s.power.startsWith('Fusion+')&&['Watercraft','Submersible'].includes(s.type))||(s.type==='Airship'&&s.gas==='Vacuum');
  if(primary.p?.Type==='Fission'||primary.p?.Type==='Fusion')notes.push('Cooling fluid: replenish 1 Space per 10 plant Spaces every four weeks; not extra installed plant volume (p47).');
  const depth=(s.tl>=15?4000:s.tl>=12?2000:s.tl>=9?600:s.tl>=6?300:s.tl>=5?200:50)*s.depth;
- return {valid:!issues.some(x=>x.level==='error'),review:issues.some(x=>x.level==='review'),issues,ledger,notes,t,size,capacity,used,remaining,baseCost,total,hull,structure:ceil(hull*.1),critical:ceil(hull*.1),shipping,agility,speed,cruise,range:Math.max(0,round(range)),cruiseRange:Math.max(0,round(range*1.5)),infinite,pp,powerDemand,firingPenalty,protection,defaultFaces,baseArmour,maxArmour:armour.Max*(has('AFV')?3:1),armourSpaces:ceil(armourRaw),weaponMass,weaponCrew,weaponResults,auxResults,traits:[...new Set(traits)],passengerCount:s.passengers,passengerSeating:seating,crewSpaces,passengerSpaces,comfortBonus:cp,comfort:comfort(crewSpaces+passengerSpaces,s.crew+s.passengers),crewComfort:s.crewSpace,passengerComfort:s.passengerSpace,depth,software,bandwidth:computers.reduce((a,v)=>a+v,0),primary,secondary:second};
+ return {valid:!issues.some(x=>x.level==='error'),review:issues.some(x=>x.level==='review'),issues,ledger,notes,t,size,capacity,used,remaining,baseCost,total,hull,structure:ceil(hull*.1),critical:ceil(hull*.1),shipping,agility,speed,cruise,range:Math.max(0,round(range)),cruiseRange:Math.max(0,round(range*1.5)),infinite,pp,powerDemand,firingPenalty,protection,defaultFaces,baseArmour,maxArmour:armour.Max*(has('AFV')?3:1),armourSpaces:ceil(armourRaw),weaponMass,weaponCrew,weaponResults,auxResults,chassisTraits,grantedTraits,traits:[...new Set(traits)],passengerCount:s.passengers,passengerSeating:seating,crewSpaces,passengerSpaces,comfortBonus:cp,comfort:comfort(crewSpaces+passengerSpaces,s.crew+s.passengers),crewComfort:s.crewSpace,passengerComfort:s.passengerSpace,depth,software,bandwidth:computers.reduce((a,v)=>a+v,0),primary,secondary:second};
 }
 root.Forge={D,types,features,powers,options,weapons,ammunition,faces,defaults,rules,corrections,calculate,featureReasons,optionBudget,category,sizeFor,baseType,passengerSeating,validPassengerGroup};
 if(typeof module!=='undefined')module.exports=root.Forge;
