@@ -474,6 +474,7 @@ function calculate(input){
  const grantedTraits=[];
  // AFV grants the trait to a ground chassis (p36); it does not fit or charge for the optional feature.
  if(s.type==='Ground Vehicle'&&has('AFV')&&!featureReasons('AFV',s).length)grantedTraits.push({trait:'Off-Roader',source:'Ground AFV',page:36});
+ if(s.type==='Aeroplane'&&has('Tilt Engines')&&!featureReasons('Tilt Engines',s).length)grantedTraits.push({trait:'VTOL',source:'Tilt Engines',page:42});
  if(s.spaces>=200)grantedTraits.push({trait:'Unresponsive',source:'Chassis size',page:25});
  else if(has('Locomotive'))grantedTraits.push({trait:'Unresponsive',source:'Locomotive'});
  const traits=[...chassisTraits,...s.features.filter(x=>['AFV','ATV','Off-Roader','Open Frame','Open-Topped','Tracks','STOL','Responsive','Unresponsive'].includes(x)),...grantedTraits.map(x=>x.trait)];

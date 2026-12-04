@@ -37,4 +37,19 @@ test('Ground AFVs grant Off-Roader without fitting the feature or applying its c
  assert.ok(!run({...fv,type:'Grav Vehicle'}).traits.includes('Off-Roader'));
  assert.ok(!run({...fv,spaces:19}).traits.includes('Off-Roader'));
 });
+test('Only eligible aeroplanes with Tilt Engines gain VTOL (p42)',()=>{
+ const chassis={type:'Aeroplane',tl:8,spaces:20}, fitted={...chassis,features:['Tilt Engines']};
+ const bare=run(chassis),tilt=run(fitted);
+ assert.deepEqual(bare.traits,[]);
+ assert.deepEqual(tilt.chassisTraits,[]);
+ assert.deepEqual(tilt.grantedTraits,[{trait:'VTOL',source:'Tilt Engines',page:42}]);
+ assert.deepEqual(tilt.traits,['VTOL']);
+ assert.ok(tilt.valid);
+ assert.equal(tilt.speed,bare.speed-1);
+ assert.equal(tilt.total-bare.total,bare.baseCost);
+ assert.ok(!run({...fitted,tl:7}).traits.includes('VTOL'));
+ assert.ok(!run({...fitted,type:'Ground Vehicle'}).traits.includes('VTOL'));
+ const jet={...chassis,tl:9,features:['Jet Engines','Supersonic']};
+ assert.equal(run({...jet,features:[...jet.features,'Tilt Engines']}).speed,run(jet).speed);
+});
 console.log(`${count} additional mechanical regression checks passed.`);
