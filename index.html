@@ -70,8 +70,10 @@
     .tool-card a:hover {
       background: #3b5cff;
     }
-    .tool-card a.changelog-link { margin-top:0.5rem; background:transparent; border:1px solid #56658c; color:#cbd5ff; font-weight:500; }
+    .tool-card a:is(.changelog-link,.alternate-link) { margin-top:0.5rem; background:transparent; border:1px solid #56658c; color:#cbd5ff; font-weight:500; }
     .tool-card a.changelog-link:hover { background:#202b43; }
+    .tool-card a.alternate-link { background:#1d2b52; border-color:#7791ff; color:#f2f5ff; font-weight:600; }
+    .tool-card a.alternate-link:hover { background:#2a3f76; }
     .tool-card a:focus-visible { outline:3px solid #b9c7ff; outline-offset:3px; }
     .archive-button { display:inline-block; padding:0.65rem 1rem; margin:0 1rem 0.5rem 0; background:#2b4cff; color:#fff; border-radius:4px; text-decoration:none; font-weight:600; }
     .archive-button:focus-visible { outline:3px solid #b9c7ff; outline-offset:3px; }
@@ -145,8 +147,8 @@
       <p>Build the ride your crew deserves—or the one they can afford. Add armour, weapons and seats, then see what still fits.</p>
       <div class="tool-visits"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhits.sh%2Fapi%2Furns%2Fowlsnestnh.github.io%2FTraveller-Tools%2Ftools%2Fvehicle-builder&amp;query=%24.total&amp;label=visits&amp;color=2b4cff" alt="Shared visit count" height="20" referrerpolicy="no-referrer" title="Approximate tool opens since October 3, 2026; totals may be delayed."></div>
       <a href="tools/vehicle-builder/" target="_blank" rel="noopener">Launch Tool</a>
+      <a class="alternate-link" href="tools/vehicle-builder/worksheet.html" target="_blank" rel="noopener">Alternate Worksheet</a>
       <a class="changelog-link" href="changes/vehicle.html">Vehicle Changelog</a>
-      <a class="changelog-link" href="tools/vehicle-builder/worksheet.html" target="_blank" rel="noopener">Worksheet View</a>
     </section>
 
     <section class="tool-card">

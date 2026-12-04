@@ -100,7 +100,7 @@ try{
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(origin+'/index.html');
-  const worksheetUrl = await page.getByRole('link',{name:'Worksheet View',exact:true}).getAttribute('href');
+  const worksheetUrl = await page.getByRole('link',{name:'Alternate Worksheet',exact:true}).getAttribute('href');
   assert.equal(worksheetUrl,'tools/vehicle-builder/worksheet.html');
   await page.goto(origin+'/'+worksheetUrl);
   const grid=page.getByRole('region',{name:'Vehicle construction worksheet'});

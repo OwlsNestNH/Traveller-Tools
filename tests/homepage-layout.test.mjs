@@ -47,6 +47,17 @@ try {
   }
   console.log('PASS aligned homepage cards at '+width+'px');
  }
+ const vehicle=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Vehicle Builder',exact:true})});
+ const vehicleLinks=await vehicle.locator('a').evaluateAll(links=>links.map(a=>[a.textContent.trim(),a.getAttribute('href')]));
+ assert.deepEqual(vehicleLinks,[
+  ['Launch Tool','tools/vehicle-builder/'],
+  ['Alternate Worksheet','tools/vehicle-builder/worksheet.html'],
+  ['Vehicle Changelog','changes/vehicle.html']
+ ]);
+ await vehicle.getByRole('link',{name:'Vehicle Changelog',exact:true}).click();
+ assert.equal(await page.getByRole('link',{name:'Open Alternate Worksheet',exact:true}).getAttribute('href'),'../tools/vehicle-builder/worksheet.html');
+ assert.match(await page.locator('main').innerText(),/December 4, 2026 · Alternate worksheet and construction rules/);
+ await page.goBack();
  const char=page.locator('.tool-card').nth(3);
  assert.equal(await char.locator('a').first().getAttribute('href'),'tools/character-generator/');
  assert.equal(await char.locator('a').nth(1).getAttribute('href'),'changes/character.html');

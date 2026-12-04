@@ -30,4 +30,4 @@ Website publication checks (2026-10-03): 103 construction checks, 11 additional 
 
 ## Alternate worksheet view
 
-Open [Worksheet View](worksheet.html) for a compact grid and live stats. It uses the same construction engine and save format; the original entry page is unchanged. For advanced settings, open the linked construction section. To switch pages with a draft, save in this browser first, then restore in the other page, or use JSON. Layout reference: [Ivan Sanchez Ortega's Traveller Vehicle Calculator](https://ivan.sanchezortega.es/traveller/vehicle-calculator/).
+Open [Alternate Worksheet](worksheet.html) for a compact grid and live stats. It uses the same construction engine and save format; the original entry page is unchanged. For advanced settings, open the linked construction section. To switch pages with a draft, save in this browser first, then restore in the other page, or use JSON. Layout reference: [Ivan Sanchez Ortega's Traveller Vehicle Calculator](https://ivan.sanchezortega.es/traveller/vehicle-calculator/).
