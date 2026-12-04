@@ -27,3 +27,7 @@ The supplied release reports 464 equipment and 160 weapon reference rows checked
 Website publication checks (2026-10-03): 103 construction checks, 11 additional mechanics checks and 17 Appendix I checks passed. Historical checks also exercised the 99 catalogue fixtures before their removal. Current render and Hull/Structure tests use the remaining non-catalogue fixtures. Browser smoke checks passed for all 11 sections, local save/restore, JSON export/import, source references and both audit pages. Desktop and 390-pixel mobile layouts were inspected. These checks verify application behavior, not independent verification of every rule or catalogue reconstruction.
 
 `component-coverage.csv`, `catalogue-summary.csv` and `hull-structure-summary.csv` retain aggregate counts only. `source/` contains the application and executable tests. Run tests from that directory with Node; rebuilding the standalone file also requires Python. The source books and workbook are not included.
+
+## Alternate worksheet view
+
+Open [Worksheet View](worksheet.html) for a compact grid and live stats. It uses the same construction engine and save format; the original entry page is unchanged. For advanced settings, open the linked construction section. To switch pages with a draft, save in this browser first, then restore in the other page, or use JSON. Layout reference: [Ivan Sanchez Ortega's Traveller Vehicle Calculator](https://ivan.sanchezortega.es/traveller/vehicle-calculator/).

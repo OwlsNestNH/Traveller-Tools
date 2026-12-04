@@ -8,7 +8,7 @@ const root=path.resolve(new URL('../../..',import.meta.url).pathname),artifacts=
 await mkdir(artifacts,{recursive:true});
 const server=createServer(async(req,res)=>{try{let file=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep))throw Error('Path');if((await stat(file)).isDirectory())file=path.join(file,'index.html');res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css'})[path.extname(file)]||'application/octet-stream');res.end(await readFile(file));}catch{res.writeHead(404);res.end();}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-const origin=`http://127.0.0.1:${server.address().port}`,browser=await chromium.launch({headless:true}),checks=[];
+const origin=`http://127.0.0.1:${server.address().port}`,browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined}),checks=[];
 try{
  for(const width of [1440,390,320])for(const build of ['source/dist/index.html','Traveller-Vehicle-Builder.html']){
   const context=await browser.newContext({viewport:{width,height:1000},acceptDownloads:true}),page=await context.newPage(),errors=[];
@@ -94,6 +94,50 @@ try{
   for(const prop of ['ratedSpaces','reservedCrew']){assert.ok(await audit.locator('[data-prop="'+prop+'"]').count()>0);}
   await audit.close();
   assert.deepEqual(errors,[]);checks.push({width,build,result:'passed',sectionAudit});await context.close();
+ }
+ for (const width of [1440, 390, 320]) {
+  const context = await browser.newContext({viewport:{width,height:1000},acceptDownloads:true});
+  const page = await context.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(origin+'/index.html');
+  const worksheetUrl = await page.getByRole('link',{name:'Worksheet View',exact:true}).getAttribute('href');
+  assert.equal(worksheetUrl,'tools/vehicle-builder/worksheet.html');
+  await page.goto(origin+'/'+worksheetUrl);
+  const grid=page.getByRole('region',{name:'Vehicle construction worksheet'});
+  await grid.waitFor();
+  await page.getByRole('heading',{name:'Live vehicle stats'}).waitFor();
+  const expectedSections=['Worksheet','Chassis','Features','Power & mobility','Armour & hull','Crew & cargo','Weapon mounts','Core systems','External options','Internal options','Computers & automation','Record & checks'];
+  assert.deepEqual((await page.locator('#nav button').allTextContents()).map(v=>v.replace(/^\d+/,'')),expectedSections);
+  await page.getByRole('button',{name:'Rules coverage',exact:true}).click();
+  const audit = page.getByRole('dialog',{name:'Source audit'});
+  await audit.waitFor();
+  assert.match(await audit.innerText(),/Automated rule coverage/);
+  assert.match(await audit.innerText(),/127–130: modifications to existing vehicles/);
+  assert.match(await audit.innerText(),/Biological construction/);
+  await page.getByRole('button',{name:'Close source audit'}).click();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  const nominal = grid.getByLabel('Nominal Spaces',{exact:true});
+  await nominal.fill('20');await nominal.press('Tab');
+  const cargo=grid.getByLabel('Cargo Spaces',{exact:true});
+  await cargo.fill('4');await cargo.press('Tab');
+  assert.match(await grid.getByRole('row',{name:/Cargo/}).innerText(),/1,000 kg/);
+  await page.getByRole('button',{name:'Save in this browser',exact:true}).click();
+  const total=await grid.getByRole('row',{name:/Total build/}).innerText();
+  await page.getByRole('button',{name:'Manage features',exact:false}).click();
+  await page.getByRole('button',{name:'Worksheet',exact:true}).click();
+  assert.equal(await cargo.inputValue(),'4');
+  assert.equal(await grid.getByRole('row',{name:/Total build/}).innerText(),total);
+  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Save JSON',exact:true}).click();
+  const file=await download;
+  assert.equal(JSON.parse(await readFile(await file.path(),'utf8')).cargo,4);
+  await page.waitForFunction(()=>!document.querySelector('#toast').classList.contains('show'));
+  await page.screenshot({path:path.join(artifacts,'vehicle-alternate-worksheet-'+width+'.png'),fullPage:true});
+  await page.getByRole('link',{name:'Original builder',exact:true}).click();
+  await page.getByRole('button',{name:'Restore browser save',exact:true}).click();
+  await page.getByRole('button',{name:'Crew & cargo',exact:false}).click();
+  assert.equal(await page.getByLabel('Cargo Spaces',{exact:true}).inputValue(),'4');
+  assert.deepEqual(errors,[]);
+  checks.push({width,build:'worksheet.html',result:'passed'});await context.close();
  }
  await writeFile(path.join(artifacts,'vehicle-browser-results.json'),JSON.stringify(checks,null,2));
  console.log('Both builds: desktop/mobile/320px, all sections, repeated edits, popup keyboard/close/backdrop/focus, totals, equipment, browser save, JSON download/upload and overflow passed.');

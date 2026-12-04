@@ -1,0 +1,68 @@
+/* Original styles are loaded first. This file only applies on the alternate route. */
+.worksheet-page { --ws-edge:#a6b6a9; --ws-ink:#17271b; --ws-green:#286139; --ws-paper:#fff; --ws-tint:#edf4ed; background:#f4f6f3 }
+.worksheet-page .shell { display:block }
+.worksheet-page .main { min-width:0; margin:0 }
+.worksheet-page .main > header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; border-bottom:4px solid var(--ws-green); background:var(--ws-paper); padding:13px clamp(12px,2vw,30px) }
+.worksheet-page .main > header .actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.worksheet-brand h1 { margin:0; color:var(--ws-ink); font:italic 700 clamp(1.45rem,2.5vw,2.1rem)/1.05 Georgia,serif }
+.worksheet-brand p { margin:4px 0 0; font-size:.78rem; color:#3c5942 }
+.worksheet-classic { display:inline-block; color:#254b2d; border:1px solid var(--ws-edge); border-radius:4px; text-decoration:none; font-weight:600; padding:6px 9px }
+.worksheet-classic:hover { text-decoration:underline }
+.worksheet-page .sidebar { position:static; width:auto; height:auto; display:block; padding:5px 12px; background:#223e29; color:#fff; overflow:visible }
+.worksheet-page .sidebar > :not(nav) { display:none }
+.worksheet-page #nav { display:flex; flex-wrap:wrap; gap:4px; margin:0; padding:0 }
+.worksheet-page #nav button { color:#fff; background:transparent; width:auto; font-size:.78rem; margin:0; padding:5px 7px; white-space:normal }
+.worksheet-page #nav button b { display:none }
+.worksheet-page #nav button.active { background:#fff; color:#183621; font-weight:700 }
+.worksheet-page #workspace { padding:12px clamp(10px,2vw,28px); max-width:none }
+.worksheet-page .titlebar { margin:0 0 10px }
+.worksheet-page .titlebar #vehicle-name { font-size:1.22rem; max-width:100%; width:min(31ch,100%) }
+.worksheet-page .titlebar .eyebrow,.worksheet-page .titlebar .design-label { display:none }
+.worksheet-page .titlebar #subtitle { margin:3px 0; font-size:.8rem }
+.worksheet-page.ws-front .main > header [data-action="save"],.worksheet-page.ws-front .main > header [data-action="load"] { display:none }
+.worksheet-page.ws-front .workgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(190px,235px); gap:12px; align-items:start }
+.worksheet-page.ws-front #summary { top:10px; border:0; background:transparent; overflow:visible; box-shadow:none; border-radius:0 }
+.worksheet-page .ws-grid { min-width:0; overflow:auto; background:var(--ws-paper); border:1px solid var(--ws-edge); border-radius:4px }
+.worksheet-page .ws-table { border-collapse:collapse; width:100%; min-width:720px; font-size:.81rem; color:var(--ws-ink); font-variant-numeric:tabular-nums }
+.worksheet-page .ws-table thead th,.worksheet-page .ws-table td,.worksheet-page .ws-table tbody th,.worksheet-page .ws-table tfoot th { border:1px solid var(--ws-edge); padding:5px 7px; vertical-align:middle }
+.worksheet-page .ws-table thead th { background:var(--ws-tint); color:var(--ws-ink); text-align:left; font-size:.76rem; white-space:nowrap }
+.worksheet-page .ws-table tbody th,.worksheet-page .ws-table tfoot th { text-align:left; font-weight:650; min-width:112px }
+.worksheet-page .ws-table tbody tr:nth-child(even) { background:#f8faf8 }
+.worksheet-page .ws-table tfoot { background:var(--ws-tint) }
+.worksheet-page td.ws-number { white-space:nowrap; text-align:right }
+.worksheet-page #editor .ws-controls { min-width:250px }
+.worksheet-page #editor .ws-controls .worksheet-field { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; align-items:center; border:0; padding:0; max-width:440px }
+.worksheet-page #editor .ws-controls .worksheet-field + .worksheet-field { margin-top:3px }
+.worksheet-page #editor .ws-controls .field { display:grid; grid-template-columns:minmax(100px,1fr) minmax(94px,1fr); gap:4px; font-size:.75rem; align-items:center; margin:0 }
+.worksheet-page #editor .ws-controls input,.worksheet-page #editor .ws-controls select { width:100%; padding:3px 4px; min-height:25px; font-size:.76rem; border:1px solid #4d7954; border-radius:4px; color:var(--ws-ink); background:#fff }
+.worksheet-page #editor .ws-controls .info-button { margin:0; padding:2px 4px; min-height:24px; font-size:.69rem }
+.worksheet-page .ws-section { color:#20472a; border:1px solid var(--ws-edge); background:#fff; text-align:left; border-radius:4px; padding:4px 6px; font-size:.75rem; white-space:normal }
+.worksheet-page .ws-list { margin:0; padding-inline-start:1rem }
+.worksheet-page .ws-description { display:block; color:#3c5942 }
+.worksheet-page .ws-stats,.worksheet-page .ws-notes { color:var(--ws-ink); background:#fff; border:1px solid var(--ws-edge); border-radius:4px; margin-bottom:8px; overflow:hidden }
+.worksheet-page .ws-stats h2,.worksheet-page .ws-notes summary { color:var(--ws-ink); font-size:.82rem; font-weight:700; padding:6px 8px; margin:0; background:var(--ws-tint); cursor:default }
+.worksheet-page .ws-notes summary { cursor:pointer }
+.worksheet-page .ws-stats table { width:100%; border-collapse:collapse; font-size:.77rem }
+.worksheet-page .ws-stats th,.worksheet-page .ws-stats td { padding:4px 7px; border-top:1px solid var(--ws-edge) }
+.worksheet-page .ws-stats th { text-align:left }
+.worksheet-page .ws-stats td { text-align:right; font-variant-numeric:tabular-nums }
+.worksheet-page .ws-notes > :not(summary),.worksheet-page .ws-status { margin:7px; font-size:.76rem }
+.worksheet-page .ws-status { color:#235732; font-weight:700 }
+.worksheet-page .ws-status.ws-error { color:#922d2d }
+.worksheet-page .ws-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px }
+.worksheet-page .ws-actions button { font-size:.74rem; padding:4px 5px }
+@media(max-width:970px) {
+ .worksheet-page.ws-front .workgrid { grid-template-columns:minmax(0,1fr) }
+ .worksheet-page.ws-front #summary { position:static }
+}
+@media(max-width:640px) {
+ .worksheet-page .ws-grid::before { content:'Swipe or scroll the table to see costs and details.'; display:block; position:sticky; left:0; color:#385741; background:#fff; padding:4px 7px; font-size:.72rem }
+}
+.worksheet-page #nav { flex-direction:row; align-items:center }
+.worksheet-page #nav button { flex:0 0 auto }
+.worksheet-page .skip:not(:focus) { clip-path:inset(50%); width:1px; height:1px; overflow:hidden; white-space:nowrap; padding:0 }
+.worksheet-page .titlebar > div { min-width:0 }
+.worksheet-page .titlebar #vehicle-name { width:min(27ch,calc(100% - 4.1rem)); border-bottom:1px solid var(--ws-edge) }
+.worksheet-page .titlebar .info-button { vertical-align:middle }
+.worksheet-page .ws-coverage { display:block; margin:7px; text-align:left; font-size:.76rem }
+.worksheet-page .ws-notes .issue { overflow-wrap:anywhere }
