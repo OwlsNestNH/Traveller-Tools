@@ -19,7 +19,9 @@
 .worksheet-page .titlebar #vehicle-name { font-size:1.22rem; max-width:100%; width:min(31ch,100%) }
 .worksheet-page .titlebar .eyebrow,.worksheet-page .titlebar .design-label { display:none }
 .worksheet-page .titlebar #subtitle { margin:3px 0; font-size:.8rem }
-.worksheet-page.ws-front .main > header [data-action="save"],.worksheet-page.ws-front .main > header [data-action="load"] { display:none }
+.worksheet-page.ws-front .main > header [data-action="save"] { display:none }
+.worksheet-page .main > header .ws-new { background:#286139; border:1px solid #286139; color:#fff; font-weight:700 }
+.worksheet-page .main > header .ws-new:hover { background:#193f24; border-color:#193f24 }
 .worksheet-page.ws-front .workgrid { display:grid; grid-template-columns:minmax(0,1fr) clamp(280px,24vw,360px); gap:12px; align-items:start }
 .worksheet-page.ws-front #summary { top:10px; border:0; background:transparent; overflow:visible; box-shadow:none; border-radius:0 }
 .worksheet-page .ws-grid { min-width:0; overflow:auto; background:var(--ws-paper); border:1px solid var(--ws-edge); border-radius:4px }

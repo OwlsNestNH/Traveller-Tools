@@ -2,6 +2,26 @@
 'use strict';
 (() => {
   const view = 'worksheet';
+  const snapshot = () => JSON.stringify(state);
+  let baseline = snapshot();
+  document.addEventListener('vehicle-design-baseline', () => { baseline = snapshot(); });
+  document.querySelector('[data-ws-new]').addEventListener('click', () => {
+    if (snapshot() !== baseline &&
+        !window.confirm('Start a new build and discard unsaved edits? Saved designs will not be changed.')) return;
+    state = presets('blank');
+    baseline = snapshot();
+    for (const pending of [systemPicks, systemQuantities, systemConfigs])
+      for (const key of Object.keys(pending)) delete pending[key];
+    tab = view;
+    filter = '';
+    group = 'All';
+    render();
+    window.scrollTo({top:0});
+    const name = document.querySelector('#vehicle-name');
+    name.focus();
+    name.select();
+    toast('New build started');
+  });
   const openSection = id => `<button type="button" class="ws-section" data-tab="${id}">Open ${esc(tabs.find(([key]) => key === id)[1])}&nbsp;<span aria-hidden="true">→</span></button>`;
   const line = name => result.ledger.find(x => x.name === name);
   const dash = '—';
@@ -88,7 +108,7 @@
     }</tbody></table><p class="ws-status ${result.valid ? '' : 'ws-error'}">${status}</p></section>
     <details class="ws-notes" open><summary>Save / load</summary><div class="ws-actions">
       <button data-action="local-save">Save in this browser</button><button data-action="local-load">Restore browser save</button>
-      <button data-action="save">Save JSON</button><button data-action="load">Open design</button>
+      <button data-action="save">Save JSON</button>
     </div></details>${calculationNotes()}${issues ? `<details class="ws-notes" open><summary>Construction checks (${issues})</summary>${issuesHTML()}</details>` : ''}`;
   };
 
