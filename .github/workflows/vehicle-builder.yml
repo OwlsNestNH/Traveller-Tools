@@ -25,6 +25,7 @@ jobs:
         run: |
           for file in dist/*.js *.cjs *.mjs; do node --check "$file"; done
           node tests.cjs
+          node backend-rules-tests.cjs
           node mechanics-tests.cjs
           node render-tests.cjs
           node option-help-tests.cjs

@@ -74,3 +74,28 @@ Run `node option-help-tests.cjs` for full catalogue/choice coverage and non-muta
 The reported Features popups opened but repeated catalogue one-liners. They now explain all 29 features with numerical effects, costs (including the current chassis amount), internal-Space/range implications, prerequisites/conflicts and fitting state. See `HELP-COVERAGE.md` for the section-by-section audit. Numeric, seating-group, armour-transfer, weapon-fitting, manipulator and installed-quantity inputs now have adjacent help. Overall comfort remains the existing average; its formula is explained without changing it.
 
 Run `node feature-help-tests.cjs`. Browser regression exercises all ten exact screenshot feature buttons and audits adjacent help for editable controls in every section. The engine, reference tables and saved-design format are unchanged.
+
+### Backend movement and construction profiles
+
+`Forge.calculate(state)` still accepts legacy signed `speedMod` and stepped
+`fuel`. Backend callers can optionally give independent nonnegative integer
+`faster` and `slower` counts. Use `fuelSpaces` for exact signed Space changes
+instead of stepped `fuel`. Each pair of formats budgets the same existing
+Space and cost ledger, and old saves require no migration.
+
+Use `modes` for primary, surfaced, submerged and secondary-power performance,
+and `auxResults` for auxiliary drives. Speed and cruise are speed-band numbers,
+ranges are kilometres, and safe/crush depths are metres. Solar modes have no
+fixed distance, and supply a battery-duration and star-distance profile. The
+legacy top-level distance/endurance fields remain for summary compatibility;
+a legacy `infinite` result means source-dependent endurance, not unlimited
+solar operation in all conditions. Auxiliary traits and simultaneous-operation
+restrictions apply in that mode, not to the whole vehicle. No front-end control
+changes are needed to run `node backend-rules-tests.cjs`.
+
+The April 2026 rules take precedence over the worksheet here: aeroplane range
+does not take the worksheet-only ×1.5 multiplier at 20 Spaces; watercraft keep
+the printed heavy multiplier. See pp. 28, 33, 37–38, 44–52, 58, 64, 66, 80,
+and 112–113 for this rules pass. Ambiguous or unmodeled rules still require
+review, including multi-computer program placement (p. 92), Appendix I
+source discrepancies, and specialist options already listed in the audit.
