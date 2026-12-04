@@ -36,7 +36,18 @@
 .worksheet-page #editor .ws-controls .field { display:grid; grid-template-columns:minmax(100px,1fr) minmax(94px,1fr); gap:4px; font-size:.75rem; align-items:center; margin:0 }
 .worksheet-page #editor .ws-controls input,.worksheet-page #editor .ws-controls select { width:100%; padding:3px 4px; min-height:25px; font-size:.76rem; border:1px solid #4d7954; border-radius:4px; color:var(--ws-ink); background:#fff }
 .worksheet-page #editor .ws-controls .info-button { margin:0; padding:2px 4px; min-height:24px; font-size:.69rem }
-.worksheet-page .ws-section { color:#20472a; border:1px solid var(--ws-edge); background:#fff; text-align:left; border-radius:4px; padding:4px 6px; font-size:.75rem; white-space:normal }
+.worksheet-page .ws-section-help { margin:0 0 7px; color:var(--ws-ink); font-size:.8rem }
+.worksheet-page .ws-section { color:#20472a; border:1px solid #779780; background:var(--ws-tint); text-align:left; border-radius:4px; padding:5px 7px; font-size:.75rem; font-weight:650; line-height:1.25; min-height:26px; white-space:normal; cursor:pointer }
+.worksheet-page .ws-section:hover { background:#dfeddf; text-decoration:underline }
+.worksheet-page .ws-quick { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; max-width:440px; margin-top:4px }
+.worksheet-page .ws-quick button,.worksheet-page .ws-items button { border:1px solid var(--ws-edge); background:white; color:#20472a; border-radius:4px; padding:3px 6px; font-size:.72rem; cursor:pointer }
+.worksheet-page .ws-quick button:disabled { opacity:.5; cursor:default }
+.worksheet-page .ws-items { margin:0; padding:0; list-style:none }
+.worksheet-page .ws-items li { display:grid; grid-template-columns:minmax(0,1fr) minmax(48px,65px) auto; gap:4px; align-items:center; padding:3px 0 }
+.worksheet-page .ws-feature-items li { grid-template-columns:minmax(0,1fr) auto }
+.worksheet-page .ws-items small { display:block; font-size:.7rem; color:#3c5942 }
+.worksheet-page .ws-items span { overflow-wrap:anywhere }
+.worksheet-page .ws-more { min-width:108px }
 .worksheet-page .ws-list { margin:0; padding-inline-start:1rem }
 .worksheet-page .ws-description { display:block; color:#3c5942 }
 .worksheet-page .ws-stats,.worksheet-page .ws-notes { color:var(--ws-ink); background:#fff; border:1px solid var(--ws-edge); border-radius:4px; margin-bottom:8px; overflow:hidden }
@@ -56,7 +67,7 @@
  .worksheet-page.ws-front #summary { position:static }
 }
 @media(max-width:640px) {
- .worksheet-page .ws-grid::before { content:'Swipe or scroll the table to see costs and details.'; display:block; position:sticky; left:0; color:#385741; background:#fff; padding:4px 7px; font-size:.72rem }
+ .worksheet-page .ws-grid::before { content:'Swipe or scroll to see costs and the Go to section buttons.'; display:block; position:sticky; left:0; color:#385741; background:#fff; padding:4px 7px; font-size:.72rem }
 }
 .worksheet-page #nav { flex-direction:row; align-items:center }
 .worksheet-page #nav button { flex:0 0 auto }
