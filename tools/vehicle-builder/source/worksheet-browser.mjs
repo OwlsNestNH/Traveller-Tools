@@ -8,7 +8,7 @@ const root=path.resolve(new URL('../../..',import.meta.url).pathname),artifacts=
 await mkdir(artifacts,{recursive:true});
 const server=createServer(async(req,res)=>{try{let file=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+path.sep))throw Error('Path');if((await stat(file)).isDirectory())file=path.join(file,'index.html');res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css'})[path.extname(file)]||'application/octet-stream');res.end(await readFile(file));}catch{res.writeHead(404);res.end();}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-const origin=`http://127.0.0.1:${server.address().port}`,browser=await chromium.launch({headless:true}),checks=[];
+const origin=`http://127.0.0.1:${server.address().port}`,browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined}),checks=[];
 try{
  for(const width of [1440,390,320])for(const build of ['source/dist/index.html','Traveller-Vehicle-Builder.html']){
   const context=await browser.newContext({viewport:{width,height:1000},acceptDownloads:true}),page=await context.newPage(),errors=[];
@@ -94,6 +94,140 @@ try{
   for(const prop of ['ratedSpaces','reservedCrew']){assert.ok(await audit.locator('[data-prop="'+prop+'"]').count()>0);}
   await audit.close();
   assert.deepEqual(errors,[]);checks.push({width,build,result:'passed',sectionAudit});await context.close();
+ }
+ for (const width of [1440, 390, 320]) {
+  const context = await browser.newContext({viewport:{width,height:1000},acceptDownloads:true});
+  const page = await context.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(origin+'/index.html');
+  const worksheetUrl = await page.getByRole('link',{name:'Alternate Worksheet',exact:true}).getAttribute('href');
+  assert.equal(worksheetUrl,'tools/vehicle-builder/worksheet.html');
+  await page.goto(origin+'/'+worksheetUrl);
+  const grid=page.getByRole('region',{name:'Vehicle construction worksheet'});
+  await grid.waitFor();
+  await page.getByRole('heading',{name:'Live vehicle stats'}).waitFor();
+  const scope=page.locator('#worksheet-scope');
+  const scopeHeading=scope.locator('summary');
+  assert.match(await scopeHeading.innerText(),/Outside scope: new conventional builds only/);
+  await scopeHeading.click();
+  for(const phrase of [/Refits and repairs.*127–130/,/Biological vehicles.*131–136/,/orbital trajectories and rocket staging/,/flag[s]?.*Construction checks/i]){
+   assert.match(await scope.innerText(),phrase);
+  }
+  assert.equal(await scope.evaluate(el=>el.open),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await scopeHeading.click();
+  assert.equal(await scope.evaluate(el=>el.open),false);
+  // Measure the actual column rather than matching a CSS declaration.
+  for (const probeWidth of (width===1440?[1440,1100,1050]:[width])) {
+   await page.setViewportSize({width:probeWidth,height:1000});
+   const tableBox=await grid.boundingBox(),statsBox=await page.locator('.ws-stats').boundingBox();
+   assert.ok(tableBox&&statsBox,'Both worksheet panels are visible');
+   if(probeWidth>1050){
+    assert.ok(statsBox.x>=tableBox.x+tableBox.width,'Desktop stats stay right of the worksheet');
+    assert.ok(statsBox.width>=(probeWidth===1440?340:275),'Desktop stats get the additional width');
+   }else{
+    assert.ok(statsBox.y>=tableBox.y+tableBox.height,'Narrow screens stack the stats below the worksheet');
+    assert.ok(Math.abs(statsBox.width-tableBox.width)<=2,'Stacked stats fill the worksheet width');
+   }
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'No full-page overflow at '+probeWidth);
+  }
+  await page.setViewportSize({width,height:1000});
+  assert.match(await page.locator('#ws-section-help').innerText(),/Go to section.*far right/);
+  assert.equal(await grid.getByRole('columnheader',{name:'Go to section',exact:true}).count(),1);
+  const coreRow=grid.getByRole('row',{name:/^Core options/i});
+  const picker=coreRow.getByRole('combobox',{name:'Choose Core options to add',exact:true});
+  const add=coreRow.getByRole('button',{name:'Add selected Core options',exact:true});
+  assert.equal(await add.isEnabled(),false);
+  await picker.selectOption('Transceiver, 50 km');await add.click();
+  const quantity=coreRow.getByRole('spinbutton',{name:'Quantity of Transceiver, 50 km',exact:true});
+  await quantity.fill('2');await quantity.press('Tab');assert.equal(await quantity.inputValue(),'2');
+  await coreRow.getByRole('button',{name:'Open Core systems',exact:true}).click();
+  assert.equal(await page.locator('#nav button[data-tab="equipment"]').getAttribute('aria-current'),'step');
+  assert.match(await page.locator('#editor').innerText(),/Transceiver, 50 km/);
+  await page.getByRole('button',{name:'Worksheet',exact:true}).click();
+  await coreRow.getByRole('button',{name:'Remove Transceiver, 50 km',exact:true}).click();
+  assert.match(await coreRow.innerText(),/None fitted/);
+  for (const [caption,item] of [['External options','Winch'],['Interior & comfort','Life Support (short term)'],['Computers & automation','Computer/1']]) {
+   const group=grid.getByRole('row',{name:new RegExp('^'+caption,'i')});
+   await group.getByRole('combobox',{name:'Choose '+caption+' to add',exact:true}).selectOption(item);
+   await group.getByRole('button',{name:'Add selected '+caption,exact:true}).click();
+   assert.match(await group.locator('.ws-number').first().innerText(),/^Cr/);
+   await group.getByRole('button',{name:'Remove '+item,exact:true}).click();
+  }
+  const features=grid.getByRole('row',{name:/^Fitted features/});
+  await features.getByRole('combobox',{name:'Choose feature to add',exact:true}).selectOption('Agile');
+  await features.getByRole('button',{name:'Add selected feature',exact:true}).click();
+  await features.getByRole('button',{name:'Remove Agile',exact:true}).click();
+  const drives=grid.getByRole('row',{name:/^Auxiliary drives/});
+  await drives.getByRole('combobox',{name:'Auxiliary drive 1',exact:true}).selectOption('Aquatic Drive');
+  assert.equal(await drives.getByRole('combobox',{name:'Auxiliary drive 1',exact:true}).inputValue(),'Aquatic Drive');
+  await drives.getByRole('combobox',{name:'Auxiliary drive 1',exact:true}).selectOption('none');
+  const link=grid.getByRole('row',{name:/^Vehicle type/i}).getByRole('button',{name:'Open Chassis',exact:true});
+  await link.focus();await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#nav button[data-tab="chassis"]').getAttribute('aria-current'),'step');
+  await page.getByRole('button',{name:'Worksheet',exact:true}).click();
+  const expectedSections=['Worksheet','Chassis','Features','Power & mobility','Armour & hull','Crew & cargo','Weapon mounts','Core systems','External options','Internal options','Computers & automation','Record & checks'];
+  assert.deepEqual((await page.locator('#nav button').allTextContents()).map(v=>v.replace(/^\d+/,'')),expectedSections);
+  await page.getByRole('button',{name:'Rules coverage',exact:true}).click();
+  const audit = page.getByRole('dialog',{name:'Source audit'});
+  await audit.waitFor();
+  assert.match(await audit.innerText(),/Automated rule coverage/);
+  assert.match(await audit.innerText(),/127–130: modifications to existing vehicles/);
+  assert.match(await audit.innerText(),/Biological construction/);
+  await page.getByRole('button',{name:'Close source audit'}).click();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  const nominal = grid.getByLabel('Nominal Spaces',{exact:true});
+  await nominal.fill('20');await nominal.press('Tab');
+  const type=grid.locator('select[data-key="type"]');
+  await type.selectOption('Walker');
+  assert.match(await grid.getByRole('row',{name:/Vehicle type/}).innerText(),/Built-in chassis traits: ATV/);
+  assert.doesNotMatch((await grid.getByRole('row',{name:/Fitted features/}).locator('.ws-feature-items').allTextContents()).join(' '),/ATV/);
+  await type.selectOption('Grav Vehicle');
+  assert.match(await grid.getByRole('row',{name:/Vehicle type/}).innerText(),/Built-in chassis traits: VTOL/);
+  await type.selectOption('Ground Vehicle');
+  assert.match(await grid.getByRole('row',{name:/Vehicle type/}).innerText(),/Built-in chassis traits: None/);
+  await page.getByRole('button',{name:'Open Features',exact:false}).click();
+  await page.locator('[data-feature-choice="Off-Roader"]').selectOption('no');
+  await page.locator('[data-feature-choice="AFV"]').selectOption('yes');
+  await page.getByRole('button',{name:'Worksheet',exact:true}).click();
+  assert.match(await grid.getByRole('row',{name:/Granted traits/}).innerText(),/Off-Roader \(Ground AFV\)/);
+  assert.doesNotMatch((await grid.getByRole('row',{name:/Fitted features/}).locator('.ws-feature-items').allTextContents()).join(' '),/Off-Roader/);
+  await page.getByRole('button',{name:'Open Features',exact:false}).click();
+  await page.locator('[data-feature-choice="AFV"]').selectOption('no');
+  await page.getByRole('button',{name:'Worksheet',exact:true}).click();
+  await type.selectOption('Aeroplane');
+  assert.match(await grid.getByRole('row',{name:/Vehicle type/}).innerText(),/Built-in chassis traits: None/);
+  assert.doesNotMatch(await grid.getByRole('row',{name:/Granted traits/}).innerText(),/VTOL/);
+  await page.getByRole('button',{name:'Open Features',exact:false}).click();
+  await page.locator('[data-feature-choice="Tilt Engines"]').selectOption('yes');
+  await page.getByRole('button',{name:'Worksheet',exact:true}).click();
+  assert.match((await grid.getByRole('row',{name:/Fitted features/}).locator('.ws-feature-items').allTextContents()).join(' '),/Tilt Engines/);
+  assert.match(await grid.getByRole('row',{name:/Granted traits/}).innerText(),/VTOL \(Tilt Engines\)/);
+  await page.getByRole('button',{name:'Open Features',exact:false}).click();
+  await page.locator('[data-feature-choice="Tilt Engines"]').selectOption('no');
+  await page.getByRole('button',{name:'Worksheet',exact:true}).click();
+  assert.doesNotMatch(await grid.getByRole('row',{name:/Granted traits/}).innerText(),/VTOL/);
+  await type.selectOption('Ground Vehicle');
+  const cargo=grid.getByLabel('Cargo Spaces',{exact:true});
+  await cargo.fill('4');await cargo.press('Tab');
+  assert.match(await grid.getByRole('row',{name:/Cargo/}).innerText(),/1,000 kg/);
+  await page.getByRole('button',{name:'Save in this browser',exact:true}).click();
+  const total=await grid.getByRole('row',{name:/Total build/}).innerText();
+  await page.getByRole('button',{name:'Open Features',exact:false}).click();
+  await page.getByRole('button',{name:'Worksheet',exact:true}).click();
+  assert.equal(await cargo.inputValue(),'4');
+  assert.equal(await grid.getByRole('row',{name:/Total build/}).innerText(),total);
+  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Save JSON',exact:true}).click();
+  const file=await download;
+  assert.equal(JSON.parse(await readFile(await file.path(),'utf8')).cargo,4);
+  await page.waitForFunction(()=>!document.querySelector('#toast').classList.contains('show'));
+  await page.screenshot({path:path.join(artifacts,'vehicle-alternate-worksheet-'+width+'.png'),fullPage:true});
+  await page.getByRole('link',{name:'Original builder',exact:true}).click();
+  await page.getByRole('button',{name:'Restore browser save',exact:true}).click();
+  await page.getByRole('button',{name:'Crew & cargo',exact:false}).click();
+  assert.equal(await page.getByLabel('Cargo Spaces',{exact:true}).inputValue(),'4');
+  assert.deepEqual(errors,[]);
+  checks.push({width,build:'worksheet.html',result:'passed'});await context.close();
  }
  await writeFile(path.join(artifacts,'vehicle-browser-results.json'),JSON.stringify(checks,null,2));
  console.log('Both builds: desktop/mobile/320px, all sections, repeated edits, popup keyboard/close/backdrop/focus, totals, equipment, browser save, JSON download/upload and overflow passed.');
