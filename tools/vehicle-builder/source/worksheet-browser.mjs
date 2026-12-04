@@ -106,6 +106,21 @@ try{
   const grid=page.getByRole('region',{name:'Vehicle construction worksheet'});
   await grid.waitFor();
   await page.getByRole('heading',{name:'Live vehicle stats'}).waitFor();
+  // Measure the actual column rather than matching a CSS declaration.
+  for (const probeWidth of (width===1440?[1440,1100,1050]:[width])) {
+   await page.setViewportSize({width:probeWidth,height:1000});
+   const tableBox=await grid.boundingBox(),statsBox=await page.locator('.ws-stats').boundingBox();
+   assert.ok(tableBox&&statsBox,'Both worksheet panels are visible');
+   if(probeWidth>1050){
+    assert.ok(statsBox.x>=tableBox.x+tableBox.width,'Desktop stats stay right of the worksheet');
+    assert.ok(statsBox.width>=(probeWidth===1440?340:275),'Desktop stats get the additional width');
+   }else{
+    assert.ok(statsBox.y>=tableBox.y+tableBox.height,'Narrow screens stack the stats below the worksheet');
+    assert.ok(Math.abs(statsBox.width-tableBox.width)<=2,'Stacked stats fill the worksheet width');
+   }
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'No full-page overflow at '+probeWidth);
+  }
+  await page.setViewportSize({width,height:1000});
   const expectedSections=['Worksheet','Chassis','Features','Power & mobility','Armour & hull','Crew & cargo','Weapon mounts','Core systems','External options','Internal options','Computers & automation','Record & checks'];
   assert.deepEqual((await page.locator('#nav button').allTextContents()).map(v=>v.replace(/^\d+/,'')),expectedSections);
   await page.getByRole('button',{name:'Rules coverage',exact:true}).click();

@@ -20,7 +20,7 @@
 .worksheet-page .titlebar .eyebrow,.worksheet-page .titlebar .design-label { display:none }
 .worksheet-page .titlebar #subtitle { margin:3px 0; font-size:.8rem }
 .worksheet-page.ws-front .main > header [data-action="save"],.worksheet-page.ws-front .main > header [data-action="load"] { display:none }
-.worksheet-page.ws-front .workgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(190px,235px); gap:12px; align-items:start }
+.worksheet-page.ws-front .workgrid { display:grid; grid-template-columns:minmax(0,1fr) clamp(280px,24vw,360px); gap:12px; align-items:start }
 .worksheet-page.ws-front #summary { top:10px; border:0; background:transparent; overflow:visible; box-shadow:none; border-radius:0 }
 .worksheet-page .ws-grid { min-width:0; overflow:auto; background:var(--ws-paper); border:1px solid var(--ws-edge); border-radius:4px }
 .worksheet-page .ws-table { border-collapse:collapse; width:100%; min-width:720px; font-size:.81rem; color:var(--ws-ink); font-variant-numeric:tabular-nums }
@@ -51,7 +51,7 @@
 .worksheet-page .ws-status.ws-error { color:#922d2d }
 .worksheet-page .ws-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px }
 .worksheet-page .ws-actions button { font-size:.74rem; padding:4px 5px }
-@media(max-width:970px) {
+@media(max-width:1050px) {
  .worksheet-page.ws-front .workgrid { grid-template-columns:minmax(0,1fr) }
  .worksheet-page.ws-front #summary { position:static }
 }
