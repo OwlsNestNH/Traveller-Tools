@@ -118,7 +118,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   const nominal = grid.getByLabel('Nominal Spaces',{exact:true});
   await nominal.fill('20');await nominal.press('Tab');
-  const type=grid.getByLabel('Vehicle type',{exact:true});
+  const type=grid.locator('select[data-key="type"]');
   await type.selectOption('Walker');
   assert.match(await grid.getByRole('row',{name:/Vehicle type/}).innerText(),/Built-in chassis traits: ATV/);
   assert.doesNotMatch(await grid.getByRole('row',{name:/Fitted features/}).innerText(),/ATV/);
