@@ -143,6 +143,51 @@ function featureReasons(name,s){
 }
 function isPowered(s){return [s.power,s.secondary].some(x=>x&& !['none','Unpowered','Muscle','Wind'].includes(x))}
 function bandwidth(o){if(/^Salvo Solution\//.test(o.Name))return num(o.Bonus)*2;if(/^(Sensop|Weaponry)\/0$/.test(o.Name))return 1;return num(o.Bonus)}
+const addCount=(map,key,count)=>map.set(key,(map.get(key)||0)+count);
+function planSoftware(computers,programs){
+ const pool=[...computers].filter(([capacity])=>capacity>0).sort(([a],[b])=>b-a);
+ const apps=[...programs].sort(([a],[b])=>b-a);
+ const sum=entries=>entries.reduce((total,[bandwidth,count])=>total+bandwidth*count,0);
+ const bandwidth=sum(pool),demand=sum(apps),largest=pool[0]?.[0]||0;
+ if(demand===0)return {status:'fit',bandwidth,demand};
+ if(demand>bandwidth||apps[0][0]>largest)return {status:'insufficient',bandwidth,demand};
+ const count=apps.reduce((total,[,n])=>total+n,0);
+ // Search without ever expanding user-sized quantity rows. A bounded search
+ // returning unknown is not evidence that an installation can or cannot fit.
+ if(pool.length===1&&pool[0][1]===1)return {status:'fit',bandwidth,demand};
+ if(apps.length===1){
+  const bw=apps[0][0],slots=pool.reduce((total,[capacity,n])=>total+Math.floor(capacity/bw)*n,0);
+  return {status:slots>=count?'fit':'unassignable',bandwidth,demand};
+ }
+ if(count>96)return {status:'unknown',bandwidth,demand};
+ const bins=[], jobs=apps.flatMap(([bw,n])=>Array(n).fill(bw));
+ for(const [capacity,n] of pool){
+  const take=Math.min(n,count-bins.length);
+  for(let i=0;i<take;i++)bins.push({capacity,remaining:capacity});
+  if(bins.length===count)break;
+ }
+ const rejected=new Set();
+ let budget=25000;
+ function place(i){
+  if(i===jobs.length)return true;
+  if(--budget<0)return null;
+  const key=i+':'+bins.map(x=>x.remaining).sort((a,b)=>a-b).join(',');
+  if(rejected.has(key))return false;
+  const tried=new Set(),bw=jobs[i];
+  // Try the tightest fits first; same remaining capacities are symmetric.
+  for(const bin of [...bins].sort((a,b)=>a.remaining-b.remaining)){
+   if(bin.remaining<bw||tried.has(bin.remaining))continue;
+   tried.add(bin.remaining);bin.remaining-=bw;
+   const fit=place(i+1);
+   bin.remaining+=bw;
+   if(fit!==false)return fit;
+  }
+  rejected.add(key);
+  return false;
+ }
+ const result=place(0);
+ return {status:result===true?'fit':result===false?'unassignable':'unknown',bandwidth,demand};
+}
 function category(o){if(o._category)return o._category;if(o.Name.startsWith('Ship '))return 'Automation';const r=num(o._source.match(/B(\d+)/)?.[1]);return r<53?'Core systems':r<115?'Automation':r<121?'Defence':r<205?'Exterior':r<240?'Defence':r<294?'Interior & comfort':r<340?'Utility':'Specialist & spacecraft'}
 function optionBudget(o,q,s,custom={}){
  if(o._prototypeBase){const base=options.find(x=>x.Name===o._prototypeBase),v=optionBudget(base,1,{...s,tl:base.TL});return {...v,spaces:(v.spaces?(o._prototypeEarly?v.spaces*2:v.spaces):(o._prototypeEarly?2:1))*q,cost:v.cost*o._prototypeMultiplier*q};}
@@ -220,14 +265,14 @@ function calculate(input){
   }
   if(!secondary){capacity+=add;shipping*=p.Shipping||1;baseCost+=p.VorSorP==='P'||s.type==='Structure'?cost:0;}
   line(`${secondary?'Secondary':'Primary'}: ${name}`,used-add,(!secondary&&(p.VorSorP==='P'||s.type==='Structure'))?0:cost,'Handbook pp44–48; '+p._source);
-  pp+=used*num(p.PP)*locomotivePowerMultiplier;
+  const plantPower=used*num(p.PP)*locomotivePowerMultiplier;pp+=plantPower;
   if(name.startsWith('Fission'))notes.push('Fission plant requires hostile environment protection; lifetime replacement costs twice the plant cost.');
-  return {p,spaces:used,cost,range:secondary?(p.Type==='Fusion Plus'?p.Range*.5:num(p.Range2)):p.Range,years:typeof p.Endurance==='number'?p.Endurance:0};
+  return {p,spaces:used,cost,pp:plantPower,range:secondary?(p.Type==='Fusion Plus'?p.Range*.5:num(p.Range2)):p.Range,years:typeof p.Endurance==='number'?p.Endurance:0};
  };
  const primary=plant(s.power),second=plant(s.secondary,true);
  if(s.secondary!=='none'&&s.power==='Unpowered'&&s.type!=='Structure')issue('UNPOWERED_SECONDARY','An unpowered vehicle may not install secondary power.',44);
  if(s.secondary===s.power&&s.power!=='Beamed Power')issue('DUPLICATE_POWER','Use extra reactor Spaces instead of duplicating the primary power system.',44);
- if(s.extraPower){if(!primary.p?.PP)issue('EXTRA_POWER','Extra reactor Spaces require a nuclear primary plant.',44);else{line('Extra reactor Spaces',s.extraPower,s.extraPower*primary.p.CostS,'Handbook p44');pp+=s.extraPower*primary.p.PP*locomotivePowerMultiplier;}}
+ if(s.extraPower){if(!primary.p?.PP)issue('EXTRA_POWER','Extra reactor Spaces require a nuclear primary plant.',44);else{line('Extra reactor Spaces',s.extraPower,s.extraPower*primary.p.CostS,'Handbook p44');const added=s.extraPower*primary.p.PP*locomotivePowerMultiplier;primary.pp+=added;pp+=added;}}
   if(s.type==='Airship'){
   const gas={ 'Hot Air':[3,.01,1],Helium:[5,.015,2],Hydrogen:[4,.02,2],Vacuum:[12,.025,0]}[s.gas]||[99,0,1];
   if(s.tl<gas[0])issue('GAS_TL',`${s.gas} requires TL${gas[0]}.`,29);
@@ -343,7 +388,8 @@ function calculate(input){
  else if(s.controlQuantity>0){if(s.tl<control.TL)issue('CONTROL_TL',`${s.control} requires TL${control.TL}.`,58);if(control.Bonus>0&&!powered)issue('CONTROL_POWER','Improved controls require vehicle power.',58);agility+=num(control.Bonus);line(s.control+(s.controlQuantity>1?' × '+s.controlQuantity:''),0,num(control.CostU)*(control.CostU<0?1:s.controlQuantity),'Handbook p58; '+control._source);}
  if(s.controlQuantity<(s.type==='Structure'?0:1))issue('CONTROL_COUNT','At least one control station is required.',58);
  let robotArms=0,smallRobotArms=0,robotArmRows=[];
- let cp=0,powerDemand=0,software=0,maxProgram=0,computers=[],support=0;
+ let cp=0,powerDemand=0,support=0;
+ const computers=new Map(),programs=new Map();
  for(const {e,o} of installed){
   if(!o){issue('OPTION_UNKNOWN',`Unknown equipment: ${e.name}.`,57);continue;}
   const q=e.quantity;
@@ -378,8 +424,8 @@ function calculate(input){
   if(o.Name==='Tow Hitch')notes.push(`Tow hitch includes cables and hooks, rated for ${q} powered towed Spaces or ${q*2} unpowered towed Spaces. Vehicle towing limits still apply (pp23,65).`);
   if(/Climbing Wheels|Tyre Chains|Wheel Tracks/.test(o.Name)&&s.type!=='Ground Vehicle')issue('WHEELS','Wheel options require a ground vehicle.',66);
   if(/Tailhook/.test(o.Name)&&s.type!=='Aeroplane')issue('TAILHOOK','Tailhooks require an aeroplane.',70);
-  if(o.Name.startsWith('Computer/')||o.Name.startsWith('Ship '))computers.push(...Array(Math.min(q,100)).fill(num(o.Bonus)));
-  if(category(o)==='Automation'&& /\/\d$|^HPI /.test(o.Name)&&!o.Name.startsWith('Computer/')&&!o.Name.startsWith('Ship ')){software+=bandwidth(o)*q;maxProgram=Math.max(maxProgram,bandwidth(o));}
+  if(o.Name.startsWith('Computer/')||o.Name.startsWith('Ship '))addCount(computers,num(o.Bonus),q);
+  if(category(o)==='Automation'&& /\/\d$|^HPI /.test(o.Name)&&!o.Name.startsWith('Computer/')&&!o.Name.startsWith('Ship ')){const bw=bandwidth(o);if(bw>0)addCount(programs,bw,q);}
   if(o.Name==='Entertainment System'||o.Name==='Tour Guide')cp+=q*num(o.Bonus);
   else if(o.Name.startsWith('Luxury Interior Space'))cp+=q*(num(o.Bonus)-1);
   else if(o.Comfort==='C')cp+=budget.spaces*(num(o.Bonus)||1);
@@ -391,15 +437,18 @@ function calculate(input){
   if(/Biosphere|Landing Deck|Launch Deck|Holographic|Reflec|Convertible|Outboard|Collision Protection|Fire Director|Brain|Chauffeur|Vehicle Parachute|Self-Repairing|Self-Sealing|Entertainment|Neural|Psionic/.test(o.Name))issue('SPECIAL_RULE',`${o.Name}: consult its operating/combination rules before finalising.`,category(o)==='Automation'?97:57,'review');
  }
  if(robotArms){const free=s.spaces===1?Math.min(2,smallRobotArms):0;ledger[robotArmRows[0]].spaces=ceil((robotArms-free)/4);notes.push('Robot-arm Space allowance is pooled across installed arms; see Vehicle Handbook p67.');}
- if(!computers.length&&s.tl>=8&&powered)computers=[0];
+
  if(hasOption('Reflec')&&(hasOption('Camouflage')||hasOption('Holographic Hull')))issue('REFLEC_CAMOUFLAGE','Reflec cannot be combined with camouflage or a holographic hull.',61);
  if(installed.filter(({o})=>o?.Name.startsWith('Luxury Exterior')).reduce((n,{e})=>n+e.quantity,0)>1)issue('LUXURY_EXTERIOR','Choose one luxury exterior treatment for the vehicle.',70);
  if(hasOption('Holographic Hull')&&hasOption('Camouflage'))issue('HOLOGRAM_CAMOUFLAGE','Holographic hull emitters preclude other camouflage.',61);
  if(hasOption('Electrostatic Armour')&&hasOption('Reactive Armour'))issue('ARMOUR_CONFLICT','Electrostatic and reactive armour are incompatible.',76);
  if(installed.filter(({o})=>o?.Name.startsWith('Recon Sensor')).reduce((a,{e})=>a+e.quantity,0)>1)issue('RECON_LIMIT','Only one recon sensor may be installed.',77);
  if(hasOption('Stealth')&&hasOption('ECM'))notes.push('Stealth and ECM may be installed together but cannot provide their benefits simultaneously (pp61,75).');
- if(software>computers.reduce((a,v)=>a+v,0)||maxProgram>Math.max(0,...computers))issue('BANDWIDTH',`Software needs ${software} bandwidth; installed computers provide ${computers.reduce((a,v)=>a+v,0)}. A program must fit on one computer.`,92);
- if(computers.length>1&&software>0)issue('PROGRAM_ASSIGN','Multiple computers: assign programs to individual computers before operation; pooled bandwidth alone does not prove they fit.',92,'review');
+ const softwarePlacement=planSoftware(computers,programs);
+ const {demand:software,bandwidth:computerBandwidth}=softwarePlacement;
+ if(softwarePlacement.status==='insufficient')issue('BANDWIDTH',`Software needs ${software} bandwidth; installed computers provide ${computerBandwidth}. A program must fit on one computer.`,92);
+ if(softwarePlacement.status==='unassignable')issue('BANDWIDTH_PLACEMENT','The software does not fit into individual installed computers, even though their combined bandwidth is sufficient.',92);
+ if(softwarePlacement.status==='unknown')issue('PROGRAM_ASSIGN','The engine cannot prove placement for this installation. Assign programs to individual computers before operation.',92,'review');
  if(s.drone){if(!hasOption('Drone Interface')||!hasOption('Drone Actuators')||!hasOption('Transceiver'))issue('DRONE','A drone requires a transceiver, Drone Interface and Drone Actuators.',95);notes.push('Drone operation requires an external operator and a compatible console.');}
  if(s.crew<1&&!s.drone&&s.type!=='Structure'&&s.power!=='Unpowered'&&!installed.some(({o})=>o?.Name.includes('Brain')&&!o.Name.includes('Interface'))&&!hasOption('Chauffeur'))issue('OPERATOR','Provide an operator or a complete drone/robot control system.',95);
  if(hasOption('Vacuum Environment')&&s.crew+s.passengers>0&&!support)issue('VACUUM_OCCUPANTS','Vacuum protection does not supply life support. Provide life support or confirm independent protection for everyone aboard.',64,'review');
@@ -470,9 +519,11 @@ function calculate(input){
  const massPenalty=weaponMass>s.spaces*100?1:0;
  if(massPenalty)notes.push('Weapon mass exceeds 100 kg per Space: maximum and cruise speed −1 band.');
  if(weaponCrew>s.crew)issue('WEAPON_CREW',`Weapon crews total ${weaponCrew}; ${s.crew} crew allocated. Shared duties or missing-loader penalties need referee review.`,102,'review');
- if(powerDemand>pp)issue('POWER_OUTPUT',`Spacecraft systems require ${powerDemand} Power; reactors deliver ${pp}.`,44);
- const firingPenalty=powerDemand>0&&pp>0?Math.floor(powerDemand/pp*10):0;
- if(firingPenalty)notes.push(`Operating all spacecraft systems reduces speed by ${firingPenalty} bands; systems cannot run above total reactor output (p44 ruling).`);
+ if(powerDemand>pp+1e-9)issue('POWER_OUTPUT',`Spacecraft systems require ${powerDemand} Power; reactors deliver ${pp}.`,44);
+ const assessPower=(output,underway)=>{
+  const canRun=powerDemand<=output+1e-9, firingPenalty=canRun&&powerDemand>0&&output>0?Math.floor(10*powerDemand/output+1e-9):0;
+  return {output,canRun,firingPenalty,maxSpeedWhileOperating:canRun?Math.max(0,underway-firingPenalty):null};
+ };
  const crewSpaces=ceil(Math.max(0,s.crew-turretOccupants)*s.crewSpace*s.sophont),passengerSpaces=seating.reduce((sum,g)=>sum+ceil(g.count*g.space*s.sophont),0);
  const luxury=installed.filter(({o})=>o?.Name.startsWith('Luxury Interior Space')).reduce((a,{e})=>a+e.quantity,0);
  if(luxury){
@@ -528,11 +579,15 @@ function calculate(input){
  const infinite=['Wind','Muscle','Grid Power','Beamed Power'].includes(s.power)||primary.years>0||(s.power.startsWith('Fusion+')&&['Watercraft','Submersible'].includes(s.type))||(s.type==='Airship'&&s.gas==='Vacuum');
  if(primary.p?.Type==='Fission'||primary.p?.Type==='Fusion')notes.push('Cooling fluid: replenish 1 Space per 10 plant Spaces every four weeks; not extra installed plant volume (p47).');
  const depth=safeDepthAt(s.tl)*s.depth;
+ const powerOperation=assessPower(pp,speed);
+ const firingPenalty=powerOperation.firingPenalty;
+ if(firingPenalty)notes.push(`Operating all spacecraft systems reduces maximum speed by ${firingPenalty} bands (p44 ruling).`);
+ if(powerDemand>Math.max(primary.pp||0,second.pp||0)+1e-9&&powerOperation.canRun)issue('POWER_CONCURRENT','All spacecraft systems can run only if both reactors supply power together. Confirm this plant arrangement before relying on combined output.',44,'review');
  const roundedRange=km=>Math.max(0,round(km));
- const modes=[{kind:s.type==='Submersible'?'submerged':'primary',power:s.power,speed,cruise,range:solar?null:roundedRange(range),infinite:!solar&&infinite}];
+ const modes=[{kind:s.type==='Submersible'?'submerged':'primary',power:s.power,speed,cruise,range:solar?null:roundedRange(range),infinite:!solar&&infinite,powerOperation:assessPower(primary.pp||0,speed)}];
  if(s.type==='Submersible'){
   Object.assign(modes[0],{safeDepth:depth,crushDepth:3*depth});
-  if(s.power==='Powered'&&s.spaces>=20)modes.push({kind:'surface',power:s.power,speed:Math.min(cap,speed+1),cruise:Math.min(cap,cruise+1),range:roundedRange(range*20),infinite:false});
+  if(s.power==='Powered'&&s.spaces>=20)modes.push({kind:'surface',power:s.power,speed:Math.min(cap,speed+1),cruise:Math.min(cap,cruise+1),range:roundedRange(range*20),infinite:false,powerOperation:assessPower(primary.pp||0,Math.min(cap,speed+1))});
  }
  const solarLimits={daylightUnlimitedInHabitableZone:true,batteryCruiseHours:3,habitableZoneEdgeSpeedPenalty:1,outerSystemMinimumSpeedPenalty:2};
  if(solar){
@@ -551,12 +606,13 @@ function calculate(input){
   const backupSpeed=s.type==='Structure'?0:Math.max(0,Math.min(modeCap,theoreticalBackup)-(massPenalty?1:0));
   const backupCruise=backupSpeed?Math.max(1,Math.min(backupSpeed,theoreticalBackup-1-(massPenalty?1:0))):0;
   const backup={kind:'secondary',power:name,speed:backupSpeed,cruise:backupCruise,range:solarBackup?null:roundedRange(chassisRange*(s.type==='Airship'?({Helium:2,Hydrogen:2,Vacuum:0}[s.gas]??1):1)*featureRangeFactor*second.range),infinite:!solarBackup&&(natural||['Grid Power','Beamed Power'].includes(name)||second.years>0||(second.p.Type==='Fusion Plus'&&['Watercraft','Submersible'].includes(s.type)))};
+  backup.powerOperation=assessPower(second.pp||0,backupSpeed);
   if(solarBackup)Object.assign(backup,solarLimits);
   if(s.type==='Submersible')Object.assign(backup,{medium:'submerged',safeDepth:depth,crushDepth:3*depth});
   modes.push(backup);
-  if(s.type==='Submersible'&&name==='Powered'&&s.spaces>=20)modes.push({...backup,medium:'surface',speed:Math.min(modeCap,backup.speed+1),cruise:Math.min(modeCap,backup.cruise+1),range:roundedRange(backup.range*20)});
+  if(s.type==='Submersible'&&name==='Powered'&&s.spaces>=20)modes.push({...backup,medium:'surface',speed:Math.min(modeCap,backup.speed+1),cruise:Math.min(modeCap,backup.cruise+1),range:roundedRange(backup.range*20),powerOperation:assessPower(second.pp||0,Math.min(modeCap,backup.speed+1))});
  }
- return {valid:!issues.some(x=>x.level==='error'),review:issues.some(x=>x.level==='review'),issues,ledger,notes,t,size,capacity,used,remaining,baseCost,total,hull,structure:ceil(hull*.1),critical:ceil(hull*.1),shipping,agility,speed,cruise,range:Math.max(0,round(range)),cruiseRange:Math.max(0,round(range*1.5)),infinite,pp,powerDemand,firingPenalty,protection,defaultFaces,baseArmour,maxArmour:armour.Max*(has('AFV')?3:1),armourSpaces:ceil(armourRaw),weaponMass,weaponCrew,weaponResults,auxResults,modes,chassisTraits,grantedTraits,traits:[...new Set(traits)],passengerCount:s.passengers,passengerSeating:seating,crewSpaces,passengerSpaces,comfortBonus:cp,comfort:comfort(crewSpaces+passengerSpaces,s.crew+s.passengers),crewComfort:s.crewSpace,passengerComfort:s.passengerSpace,depth,software,bandwidth:computers.reduce((a,v)=>a+v,0),primary,secondary:second};
+ return {valid:!issues.some(x=>x.level==='error'),review:issues.some(x=>x.level==='review'),issues,ledger,notes,t,size,capacity,used,remaining,baseCost,total,hull,structure:ceil(hull*.1),critical:ceil(hull*.1),shipping,agility,speed,cruise,range:Math.max(0,round(range)),cruiseRange:Math.max(0,round(range*1.5)),infinite,pp,powerDemand,firingPenalty,powerOperation,protection,defaultFaces,baseArmour,maxArmour:armour.Max*(has('AFV')?3:1),armourSpaces:ceil(armourRaw),weaponMass,weaponCrew,weaponResults,auxResults,modes,chassisTraits,grantedTraits,traits:[...new Set(traits)],passengerCount:s.passengers,passengerSeating:seating,crewSpaces,passengerSpaces,comfortBonus:cp,comfort:comfort(crewSpaces+passengerSpaces,s.crew+s.passengers),crewComfort:s.crewSpace,passengerComfort:s.passengerSpace,depth,software,bandwidth:computerBandwidth,softwarePlacement,primary,secondary:second};
 }
 root.Forge={D,types,features,powers,options,weapons,ammunition,faces,defaults,rules,corrections,calculate,featureReasons,optionBudget,category,sizeFor,baseType,passengerSeating,validPassengerGroup};
 if(typeof module!=='undefined')module.exports=root.Forge;

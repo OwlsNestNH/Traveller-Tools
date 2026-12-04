@@ -97,5 +97,14 @@ The April 2026 rules take precedence over the worksheet here: aeroplane range
 does not take the worksheet-only ×1.5 multiplier at 20 Spaces; watercraft keep
 the printed heavy multiplier. See pp. 28, 33, 37–38, 44–52, 58, 64, 66, 80,
 and 112–113 for this rules pass. Ambiguous or unmodeled rules still require
-review, including multi-computer program placement (p. 92), Appendix I
-source discrepancies, and specialist options already listed in the audit.
+review, including Appendix I source discrepancies and specialist options
+already listed in the audit.
+
+`softwarePlacement` checks indivisible program bandwidth against individual
+computers (p. 92). Permission to run all specified programs simultaneously
+is not inferred from pooled capacity alone; large or unresolved searches
+return review rather than a false rejection. `powerOperation` reports the
+p. 44 construction ruling for operating all fitted spacecraft-scale systems.
+Each movement mode reports the output of its own plant. If the systems
+would run only on combined reactor output, concurrent supply requires
+review; the p. 105 shorthand is not used to bypass the installed-output cap.

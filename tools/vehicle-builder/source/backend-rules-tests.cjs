@@ -140,4 +140,42 @@ test('pp112–113 Correct seven direct-fire catalogue fields',()=>{
   for(const [key,value] of Object.entries(stats))assert.equal(w[key],value,weapon+' '+key);
  }
 });
+test('p92 Test simultaneous software against individual computers, not just pooled bandwidth',()=>{
+ const build=items=>run({tl:16,equipment:items.map(([name,q])=>eq(name,q))});
+ const impossible=build([['Computer/3',2],['Sensop/2',3]]);
+ assert.deepEqual(impossible.softwarePlacement,{status:'unassignable',bandwidth:6,demand:6});
+ assert.ok(!impossible.valid&&check(impossible,'BANDWIDTH_PLACEMENT'));
+ const fits=build([['Computer/2',1],['Computer/4',1],['Computer/7',1],['Sensop/3',1],['Sensop/2',5]]);
+ assert.deepEqual(fits.softwarePlacement,{status:'fit',bandwidth:13,demand:13});
+ assert.ok(fits.valid&&!fits.review);
+ const failsSingle=build([['Computer/3',2],['Sensop/4',1]]);
+ assert.ok(check(failsSingle,'BANDWIDTH'));
+ const huge=build([['Computer/3',101],['Sensop/3',101]]);
+ assert.equal(huge.bandwidth,303);
+ assert.ok(huge.valid&&!huge.review);
+ const largeMixed=build([['Computer/3',101],['Sensop/3',100],['Sensop/2',1]]);
+ assert.ok(largeMixed.valid&&largeMixed.review&&check(largeMixed,'PROGRAM_ASSIGN'));
+});
+test('p44 Verify below and at 10%, at 100%, and above installed Power',()=>{
+ const build=(q,more=0)=>run({tl:10,spaces:100,power:'Fusion+ (basic)',extraPower:more,crew:14,
+  weapons:[{weapon:'Railgun (light)',mount:'Hardpoint',quantity:q}]});
+ const specs=fields('output','canRun','firingPenalty','maxSpeedWhileOperating');
+ const below=build(1,1),at=build(1),full=build(10),exceeds=build(11);
+ assert.deepEqual(specs(below.powerOperation),[11,true,0,below.speed]);
+ assert.deepEqual(specs(at.powerOperation),[10,true,1,at.speed-1]);
+ assert.deepEqual(specs(full.powerOperation),[10,true,10,0]);
+ assert.deepEqual(specs(exceeds.powerOperation),[10,false,0,null]);
+ assert.ok(check(exceeds,'POWER_OUTPUT')&&!check(full,'POWER_OUTPUT'));
+});
+test('p44 Each operating mode reports its own reactor output; pooling is conditional',()=>{
+ const opts={tl:13,power:'Fusion+ (basic)',secondary:'Fusion+ (improved)',crew:5};
+ const r=run({...opts,weapons:[{weapon:'Railgun (light)',mount:'Hardpoint',quantity:3}]});
+ assert.equal(r.pp,4);
+ assert.ok(r.powerOperation.canRun&&check(r,'POWER_CONCURRENT'));
+ assert.deepEqual(r.modes.map(m=>[m.powerOperation.output,m.powerOperation.canRun]),[[2,false],[2,false]]);
+ const backup=run({tl:10,power:'Grid Power',secondary:'Fusion+ (basic)',crew:3,
+  weapons:[{weapon:'Railgun (light)',mount:'Hardpoint'}]});
+ assert.deepEqual(backup.modes.map(m=>[m.powerOperation.output,m.powerOperation.canRun]),[[0,false],[1,true]]);
+ assert.ok(!check(backup,'POWER_CONCURRENT'));
+});
 console.log(n+' backend handbook regression groups passed.');

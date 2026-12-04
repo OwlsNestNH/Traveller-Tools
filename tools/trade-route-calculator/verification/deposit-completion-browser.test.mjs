@@ -341,7 +341,7 @@ async function catalogCase(page,result){
  assert.equal(await page.getByRole('heading',{name:/Traveller Ship Operations.*Alpha/}).count(),0);
  assert.deepEqual(await cards.locator('a:not(.changelog-link)').evaluateAll(elements=>elements.map(el=>el.getAttribute('href'))),["tools/nav-calculator/", "tools/traveller_tools_buttons/", "tools/trade-route-calculator/", "tools/character-generator/", "tools/vehicle-builder/", "tools/robot-builder/", "tools/ship-combat-alpha/", "tools/traveller_ship_logger_v2/"]);
  assert.deepEqual(await cards.locator('p').allTextContents(),["Work out travel times before the captain promises delivery by lunch. Space is big. Your fuel budget isn’t.", "A stash of Traveller tools and generators for when the crew ignores your carefully prepared adventure. Again.", "Buy low, sell somewhere else, and discover what taxes did to your brilliant plan. Plot routes, trade goods and track cargo, fuel, life support and accounts.", "Build a Human, Aslan, Vargr or Aezorgh Traveller with a live character sheet and an always-on action log. This source-assisted beta still needs your books and referee for some steps; Zhodani are deferred.", "Build the ride your crew deserves—or the one they can afford. Add armour, weapons and seats, then see what still fits.", "Build a robot across six construction stages, check what fits, and save or print the result. Ordinary and special construction paths keep source limits and referee choices visible.", "Under construction — Set up ships and crews, record opening initiative, plot vector movement, declare turret fire and review saved combat results. Eligible laser attacks, standard missiles, Hull damage and critical history are supported; unsupported weapons and system effects still need GM handling. Rules assumptions and home rules are labelled.", "Track cargo, passengers, jumps and the bills that follow you across the stars. The mortgage survives every adventure."]);
- assert.deepEqual(await cards.locator('a.changelog-link').evaluateAll(elements=>elements.map(el=>({label:el.textContent.trim(),href:el.getAttribute('href')}))),[
+ assert.deepEqual(await cards.locator('a.changelog-link[href^="changes/"]').evaluateAll(elements=>elements.map(el=>({label:el.textContent.trim(),href:el.getAttribute('href')}))),[
   {label:'Nav Changelog',href:'changes/nav.html'},
   {label:'Tool Locker Changelog',href:'changes/locker.html'},
   {label:'Trade Changelog',href:'changes/trade.html'},
@@ -350,6 +350,8 @@ async function catalogCase(page,result){
   {label:'Robot Builder Changelog',href:'changes/robot.html'},
   {label:'Combat Changelog',href:'changes/combat.html'}
  ],'Supplemental changelog links remain distinct from the eight tool launch links');
+ const worksheet=cards.filter({has:page.getByRole('heading',{name:'Traveller Vehicle Builder',exact:true})}).getByRole('link',{name:'Worksheet View',exact:true});
+ assert.equal(await worksheet.getAttribute('href'),'tools/vehicle-builder/worksheet.html','The alternate worksheet is not a primary launch link or a changelog');
  assert.equal(await page.getByRole('link',{name:'Archive',exact:true}).getAttribute('href'),'archive/');
  assert.equal(result.blockedCounters.length,8,'All eight external counter images are isolated test fixtures');
  await frames(page);await layout(page,result,'catalog');await capture(page,result,'beta-catalog',{fullPage:true});
