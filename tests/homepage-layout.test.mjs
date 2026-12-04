@@ -57,6 +57,8 @@ try {
  await vehicle.getByRole('link',{name:'Vehicle Changelog',exact:true}).click();
  assert.equal(await page.getByRole('link',{name:'Open Alternate Worksheet',exact:true}).getAttribute('href'),'../tools/vehicle-builder/worksheet.html');
  assert.match(await page.locator('main').innerText(),/December 4, 2026 · Alternate worksheet and construction rules/);
+ assert.equal(await page.getByRole('heading',{name:'Outside scope: new conventional builds only',exact:true}).count(),1);
+ assert.match(await page.locator('main').innerText(),/Refits and repairs.*127–130[\s\S]*Biological vehicles.*131–136[\s\S]*orbital trajectories and rocket staging/);
  await page.goBack();
  const char=page.locator('.tool-card').nth(3);
  assert.equal(await char.locator('a').first().getAttribute('href'),'tools/character-generator/');

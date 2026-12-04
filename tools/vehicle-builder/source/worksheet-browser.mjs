@@ -106,6 +106,17 @@ try{
   const grid=page.getByRole('region',{name:'Vehicle construction worksheet'});
   await grid.waitFor();
   await page.getByRole('heading',{name:'Live vehicle stats'}).waitFor();
+  const scope=page.locator('#worksheet-scope');
+  const scopeHeading=scope.locator('summary');
+  assert.match(await scopeHeading.innerText(),/Outside scope: new conventional builds only/);
+  await scopeHeading.click();
+  for(const phrase of [/Refits and repairs.*127–130/,/Biological vehicles.*131–136/,/orbital trajectories and rocket staging/,/flag[s]?.*Construction checks/i]){
+   assert.match(await scope.innerText(),phrase);
+  }
+  assert.equal(await scope.evaluate(el=>el.open),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await scopeHeading.click();
+  assert.equal(await scope.evaluate(el=>el.open),false);
   // Measure the actual column rather than matching a CSS declaration.
   for (const probeWidth of (width===1440?[1440,1100,1050]:[width])) {
    await page.setViewportSize({width:probeWidth,height:1000});
