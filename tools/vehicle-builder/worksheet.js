@@ -2,6 +2,8 @@
 'use strict';
 (() => {
   const view = 'worksheet';
+  document.querySelector('#worksheet-scope .info-button').dataset.info =
+    document.querySelector('#worksheet-scope-content').innerHTML;
   const snapshot = () => JSON.stringify(state);
   let baseline = snapshot();
   document.addEventListener('vehicle-design-baseline', () => { baseline = snapshot(); });

@@ -38,11 +38,9 @@
 .worksheet-page #editor .ws-controls .field { display:grid; grid-template-columns:minmax(100px,1fr) minmax(94px,1fr); gap:4px; font-size:.75rem; align-items:center; margin:0 }
 .worksheet-page #editor .ws-controls input,.worksheet-page #editor .ws-controls select { width:100%; padding:3px 4px; min-height:25px; font-size:.76rem; border:1px solid #4d7954; border-radius:4px; color:var(--ws-ink); background:#fff }
 .worksheet-page #editor .ws-controls .info-button { margin:0; padding:2px 4px; min-height:24px; font-size:.69rem }
-.worksheet-page .ws-scope { margin:0 0 10px; border:1px solid var(--ws-edge); border-radius:4px; background:var(--ws-paper); color:var(--ws-ink); font-size:.8rem }
-.worksheet-page .ws-scope summary { padding:6px 8px; font-weight:650; cursor:pointer }
-.worksheet-page .ws-scope ul { margin:0 10px 7px; padding-inline-start:1.35rem }
-.worksheet-page .ws-scope li + li { margin-top:4px }
-.worksheet-page .ws-scope p { margin:0 10px 8px }
+.worksheet-page .ws-scope { display:none; align-items:center; flex-wrap:wrap; gap:6px; color:var(--ws-ink); font-size:.8rem; margin:0 0 7px }
+.worksheet-page.ws-front .ws-scope { display:flex }
+.worksheet-page .ws-scope .info-button { margin:0 }
 .worksheet-page .ws-section-help { margin:0 0 7px; color:var(--ws-ink); font-size:.8rem }
 .worksheet-page .ws-section { color:#20472a; border:1px solid #779780; background:var(--ws-tint); text-align:left; border-radius:4px; padding:5px 7px; font-size:.75rem; font-weight:650; line-height:1.25; min-height:26px; white-space:normal; cursor:pointer }
 .worksheet-page .ws-section:hover { background:#dfeddf; text-decoration:underline }

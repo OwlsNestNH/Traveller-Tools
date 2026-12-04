@@ -154,16 +154,19 @@ try{
   await page.getByRole('button',{name:'Restore browser save',exact:true}).click();
   await designName.fill(previousName);
   const scope=page.locator('#worksheet-scope');
-  const scopeHeading=scope.locator('summary');
-  assert.match(await scopeHeading.innerText(),/Outside scope: new conventional builds only/);
-  await scopeHeading.click();
+  const scopeInfo=scope.getByRole('button',{name:'Explain what’s outside scope',exact:true});
+  assert.match(await scope.innerText(),/New conventional builds only/);
+  await scopeInfo.focus();await page.keyboard.press('Enter');
+  const scopeDialog=page.getByRole('dialog',{name:'Outside scope: new conventional builds only',exact:true});
+  await scopeDialog.waitFor();
   for(const phrase of [/Refits and repairs.*127–130/,/Biological vehicles.*131–136/,/orbital trajectories and rocket staging/,/flag[s]?.*Construction checks/i]){
-   assert.match(await scope.innerText(),phrase);
+   assert.match(await scopeDialog.innerText(),phrase);
   }
-  assert.equal(await scope.evaluate(el=>el.open),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  await scopeHeading.click();
-  assert.equal(await scope.evaluate(el=>el.open),false);
+  if(width===1440)await page.keyboard.press('Escape');
+  else await scopeDialog.getByRole('button',{name:'Close explanation',exact:true}).click();
+  await scopeDialog.waitFor({state:'hidden'});
+  assert.equal(await scopeInfo.evaluate(el=>document.activeElement===el),true);
   // Measure the actual column rather than matching a CSS declaration.
   for (const probeWidth of (width===1440?[1440,1100,1050]:[width])) {
    await page.setViewportSize({width:probeWidth,height:1000});
