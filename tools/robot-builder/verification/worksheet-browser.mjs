@@ -84,7 +84,7 @@ const layout = async label => {
 try {
   await page.goto(site);
   const card = page.locator('.tool-card').filter({has: page.getByRole('heading', {name: 'Robot Builder - Beta', exact: true})});
-  check('original homepage launch is retained', await card.getByRole('link', {name: 'Open Robot Builder', exact: true}).getAttribute('href') === 'tools/robot-builder/');
+  check('original homepage launch is retained', await card.getByRole('link', {name: 'Launch Robot Builder', exact: true}).getAttribute('href') === 'tools/robot-builder/');
   const alternate = card.getByRole('link', {name: 'Alternate Worksheet', exact: true});
   check('homepage alternate route is separate', await alternate.getAttribute('href') === 'tools/robot-builder/worksheet.html');
   const pendingLaunch = page.waitForEvent('popup');
