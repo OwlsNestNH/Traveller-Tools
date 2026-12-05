@@ -1,0 +1,23 @@
+name: Character Sheet checks
+on:
+  pull_request:
+    paths:
+      - 'tools/character-sheet/**'
+      - 'tools/character-generator/**'
+      - 'index.html'
+      - '.github/workflows/character-sheet.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  character-sheet:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - run: node --test tools/character-sheet/verification/*.test.cjs tools/character-sheet/verification/generator-import.test.mjs
+      - run: npm install --prefix "$RUNNER_TEMP/sheet-browser" --no-package-lock --ignore-scripts playwright@1.58.2
+      - run: node "$RUNNER_TEMP/sheet-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/sheet-browser/node_modules/playwright" node tools/character-sheet/verification/pages-browser.test.mjs
