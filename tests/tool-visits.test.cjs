@@ -16,7 +16,14 @@ for(const path of ['/Traveller-Tools/','/Traveller-Tools/tools/vehicle-builder/'
 assert.equal(run('/Traveller-Tools/tools/nav-calculator/','localhost').requests.length,0);
 const h=run('/Traveller-Tools/tools/nav-calculator/','owlsnestnh.github.io',true);assert.equal(h.requests.length,0);h.document.visibilityState='visible';h.events.visibilitychange();assert.equal(h.requests.length,1);
 const html=fs.readFileSync(__dirname+'/../index.html','utf8');assert.equal((html.match(/img.shields.io\/badge\/dynamic\/json/g)||[]).length,8);assert.ok(!html.includes('hits.sh/owlsnestnh'));assert.match(html,/<h2>Traveller Ship Operations — Beta<\/h2>/);assert.doesNotMatch(html,/<h2>Traveller Ship Operations — Alpha<\/h2>/);
-const cards = [...html.matchAll(/<section class="tool-card">([\s\S]*?)<\/section>/g)].map(match => match[1]);
+const allCards = [...html.matchAll(/<section class="tool-card">([\s\S]*?)<\/section>/g)].map(match => match[1]);
+const sheetCard = allCards[4];
+assert.match(sheetCard, /<h2>Traveller Character Sheet<\/h2>/);
+assert.match(sheetCard, /ChatGPT sign-in and authorized access required/);
+assert.deepEqual([...sheetCard.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]),
+ ['https://traveller-character-sheet-preview-dec5.hopsnbaer.chatgpt.site']);
+assert.doesNotMatch(sheetCard, /class="(?:tool-visits|changelog-link)"/);
+const cards = allCards.filter(card => card !== sheetCard);
 assert.deepEqual(cards.map(card => card.match(/<h2>(.*?)<\/h2>/)[1]), [
  'Nav Calculator',
  'Traveller Tool Locker',
@@ -26,7 +33,7 @@ assert.deepEqual(cards.map(card => card.match(/<h2>(.*?)<\/h2>/)[1]), [
  'Robot Builder - Beta',
  'Ship Combat Alpha',
  'Ship’s Log &amp; Ledger'
-], 'Homepage tool order must keep Character Generator fourth and Ship Combat seventh.');
+], 'The eight existing tools keep their relative order.');
 for (const [index, tool, changelog] of [[3, 'character-generator', 'character'], [6, 'ship-combat-alpha', 'combat']]) {
  const card = cards[index];
  assert.deepEqual([...card.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]), [
@@ -43,7 +50,7 @@ for (const [index, tool, changelog] of [[3, 'character-generator', 'character'],
  assert.equal(badge.searchParams.get('label'), 'visits');
 }
 assert.match(cards[6], /<strong>Under construction<\/strong>/);
-console.log('PASS homepage tool order and moved-card launch links, changelogs, status and independent visit badges.');
+console.log('PASS restricted Character Sheet listing and existing homepage tool order and moved-card launch links, changelogs, status and independent visit badges.');
 console.log('PASS eight independent tool counters, redirect exclusion, read-only homepage, canonical paths, duplicate script guard, background-tab deferral and offline/preview exclusion.');
 
 

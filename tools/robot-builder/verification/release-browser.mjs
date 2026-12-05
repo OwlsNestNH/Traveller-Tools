@@ -30,10 +30,13 @@ try {
     await page.goto(site);
     const card = page.locator('.tool-card').filter({has: page.getByRole('heading', {name: 'Robot Builder - Beta', exact: true})});
     check('homepage beta card ' + width, await card.count() === 1);
-    check('eight retained tool cards ' + width, await page.locator('.tool-card').count() === 8);
+    check('nine tool cards including the Character Sheet ' + width, await page.locator('.tool-card').count() === 9);
+    check('Character Sheet card retained ' + width, await page.getByRole('heading', {name: 'Traveller Character Sheet', exact: true}).isVisible());
     await layout(page, 'homepage ' + width);
     const launch = page.waitForEvent('popup');
-    await card.getByRole('link', {name: 'Open Robot Builder', exact: true}).click();
+    const primary = card.getByRole('link', {name: 'Launch Robot Builder', exact: true});
+    check('standard primary launch label ' + width, (await primary.textContent()).trim() === 'Launch Tool');
+    await primary.click();
     const editor = await launch;
     await editor.setViewportSize({width, height: 1000});
     await editor.locator('#stage-nav button').first().waitFor();
