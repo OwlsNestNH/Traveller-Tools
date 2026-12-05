@@ -26,9 +26,21 @@ try {
   await page.locator('.tool-visits img').first().waitFor();
   const rows=await page.locator('.tool-card').evaluateAll(cards=>cards.map(card=>{
    const rect=n=>{const b=n.getBoundingClientRect(); return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,height:b.height};};
-   return {card:rect(card),visits:rect(card.querySelector('.tool-visits')),buttons:[...card.querySelectorAll('a')].map(a=>({...rect(a),text:a.textContent,clipped:a.scrollWidth>a.clientWidth||a.scrollHeight>a.clientHeight}))};
+   return {card:rect(card),visits:rect(card.querySelector('.tool-visits, .tool-access')),buttons:[...card.querySelectorAll('a')].map(a=>({...rect(a),text:a.textContent,clipped:a.scrollWidth>a.clientWidth||a.scrollHeight>a.clientHeight}))};
   }));
-  assert.equal(rows.length,8);
+  assert.equal(rows.length,9);
+  const primary=await page.locator('.primary-launch').evaluateAll(links=>links.map(a=>{
+   const style=getComputedStyle(a), bounds=a.getBoundingClientRect();
+   return {width:bounds.width,height:bounds.height,color:style.color,background:style.backgroundColor,text:a.textContent.trim()};
+  }));
+  assert.equal(primary.length,3);
+  for(const a of primary) {
+   assert.equal(a.text,'Launch Tool');
+   assert.equal(a.color,primary[0].color);
+   assert.equal(a.background,primary[0].background);
+   assert.ok(a.height>=44 && Math.abs(a.height-primary[0].height)<1,width+': primary heights');
+   assert.ok(Math.abs(a.width-primary[0].width)<1,width+': primary widths');
+  }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+': page overflow');
   for (const r of rows) {
    for (const b of r.buttons) { assert.ok(!b.clipped,width+': clipped '+b.text); assert.ok(b.x>=r.card.x&&b.right<=r.card.right&&b.bottom<=r.card.bottom,width+': button outside card'); }
@@ -54,6 +66,15 @@ try {
   ['Alternate Worksheet','tools/vehicle-builder/worksheet.html'],
   ['Vehicle Changelog','changes/vehicle.html']
  ]);
+ const robot=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Robot Builder - Beta',exact:true})});
+ assert.deepEqual(await robot.locator('a').evaluateAll(links=>links.map(a=>[a.textContent.trim(),a.getAttribute('href')])),[
+  ['Launch Tool','tools/robot-builder/'],
+  ['Alternate Worksheet','tools/robot-builder/worksheet.html'],
+  ['Robot Builder Changelog','changes/robot.html']
+ ]);
+ const sheet=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Character Sheet',exact:true})});
+ assert.match(await sheet.innerText(),/ChatGPT sign-in and authorized access required/);
+ assert.equal(await sheet.getByRole('link',{name:'Launch Traveller Character Sheet',exact:true}).getAttribute('href'),'https://traveller-character-sheet-preview-dec5.hopsnbaer.chatgpt.site');
  await vehicle.getByRole('link',{name:'Vehicle Changelog',exact:true}).click();
  assert.equal(await page.getByRole('link',{name:'Open Alternate Worksheet',exact:true}).getAttribute('href'),'../tools/vehicle-builder/worksheet.html');
  assert.match(await page.locator('main').innerText(),/December 4, 2026 · Alternate worksheet and construction rules/);
