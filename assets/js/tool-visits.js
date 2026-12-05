@@ -8,7 +8,8 @@
   const tool = rest.split('/')[0];
   if (!tools.includes(tool)) return;
   const file = rest.slice(tool.length).replace(/^\//, '');
-  const allowed = tool === 'vehicle-builder' ? ['Traveller-Vehicle-Builder.html'] : ['', 'index.html'];
+  const allowed = tool === 'vehicle-builder' ? ['Traveller-Vehicle-Builder.html']
+    : tool === 'robot-builder' ? ['', 'index.html', 'worksheet.html'] : ['', 'index.html'];
   if (!allowed.includes(file) || window.__travellerVisitCounted) return;
   window.__travellerVisitCounted = true;
   const count = () => {

@@ -8,6 +8,10 @@ function run(path,host='owlsnestnh.github.io',hidden=false){
 }
 for(const tool of ['nav-calculator','traveller_ship_logger_v2','traveller_tools_buttons','trade-route-calculator','ship-combat-alpha','robot-builder','character-generator'])for(const file of ['', 'index.html'])assert.equal(run('/Traveller-Tools/tools/'+tool+'/'+file).requests.length,1);
 assert.equal(run('/Traveller-Tools/tools/vehicle-builder/Traveller-Vehicle-Builder.html').requests.length,1);
+const robotWorksheet=run('/Traveller-Tools/tools/robot-builder/worksheet.html');
+assert.deepEqual(robotWorksheet.requests,['https://hits.sh/owlsnestnh.github.io/Traveller-Tools/tools/robot-builder.svg']);
+assert.equal(run('/Traveller-Tools/tools/robot-builder/worksheet.html','localhost').requests.length,0);
+assert.equal(run('/Traveller-Tools/tools/robot-builder/preview.html').requests.length,0);
 for(const path of ['/Traveller-Tools/','/Traveller-Tools/tools/vehicle-builder/','/Traveller-Tools/tools/vehicle-builder/source/dist/index.html','/Traveller-Tools/tools/spec-trade/','/Traveller-Tools/tools/nav-calculator/audit.html'])assert.equal(run(path).requests.length,0);
 assert.equal(run('/Traveller-Tools/tools/nav-calculator/','localhost').requests.length,0);
 const h=run('/Traveller-Tools/tools/nav-calculator/','owlsnestnh.github.io',true);assert.equal(h.requests.length,0);h.document.visibilityState='visible';h.events.visibilitychange();assert.equal(h.requests.length,1);

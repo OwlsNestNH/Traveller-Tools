@@ -3,6 +3,7 @@ import { renderReview } from './review.mjs';
 import {renderSheet} from './sheet.mjs';
 import {renderMagazinePanel} from './magazine-editor.mjs';
 import {sourceReference,diagnosticLabel,coverageLabel,sourceExampleLabel} from './rules-presentation.mjs';
+import {renderWorksheet} from './worksheet.mjs';
 
 const $ = id => document.getElementById(id);
 const stages = [
@@ -21,7 +22,8 @@ let api;
 let view;
 let pointerActive = false;
 let deferredView = null;
-let currentStage = 'chassis';
+const worksheetMode = document.body.dataset.view === 'worksheet';
+let currentStage = worksheetMode ? 'worksheet' : 'chassis';
 let physicalCategory = 'chassis-modifications';
 const searches = new Map();
 const customDrafts = new Map();
@@ -85,21 +87,25 @@ function updateIdentity() {
   $('type-note').textContent = kind?.implemented===false?'Construction path not implemented':'Construction preview; coverage incomplete';
 }
 function renderNavigation() {
-  $('stage-nav').replaceChildren(...stages.map(([id, label], i) => {
+  const navigation = worksheetMode ? [['worksheet','Worksheet'],...stages] : stages;
+  $('stage-nav').replaceChildren(...navigation.map(([id, label], i) => {
     const button = el('button', undefined, id === currentStage ? 'stage-button active' : 'stage-button');
     button.type = 'button';
-    button.append(el('span', String(i + 1), 'stage-number'), el('span', label));
+    button.append(el('span', id==='worksheet'?'':String(stages.findIndex(([key])=>key===id)+1), 'stage-number'), el('span', label));
     button.setAttribute('aria-controls', 'stage-panel');
     if (id === currentStage) button.setAttribute('aria-current', 'step');
     button.addEventListener('click', () => {
-      currentStage = id;
-      renderNavigation();
-      renderStage();
-      $('stage-panel').focus({ preventScroll: true });
-      if(window.matchMedia('(max-width:800px)').matches) $('stage-panel').scrollIntoView({block:'start',behavior:'instant'});
+      openStage(id);
     });
     return button;
   }));
+}
+function openStage(id, category) {
+  currentStage=id;
+  if(category)physicalCategory=category;
+  renderNavigation();renderStage();
+  $('stage-panel').focus({preventScroll:true});
+  if(window.matchMedia('(max-width:800px)').matches)$('stage-panel').scrollIntoView({block:'start',behavior:'instant'});
 }
 function selectedValue(control) { return control.target === 'special' ? view.design.special?.[control.field] : view.design.selections?.[currentStage]?.[control.field]; }
 function submitSelection(control, value, completedDraftKey) {
@@ -587,6 +593,16 @@ function controlVisible(control) {
 }
 
 function renderStage() {
+  if(worksheetMode)document.body.classList.toggle('worksheet-front',currentStage==='worksheet');
+  if(worksheetMode && currentStage==='worksheet'){
+    $('stage-position').textContent='ROBOT DESIGN';
+    $('stage-title').textContent='Construction worksheet';
+    $('stage-content').replaceChildren(renderWorksheet(view,{
+      select:(stage,field,value)=>safely(()=>api.select({stage,field,value})),
+      openStage,
+    }));
+    return;
+  }
   const index = stages.findIndex(([id]) => id === currentStage);
   $('stage-position').textContent = `STAGE ${index + 1} OF 6`;
   $('stage-title').textContent = stages[index][1];
