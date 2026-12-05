@@ -67,6 +67,18 @@
       text-align: center;
       font-weight: 600;
     }
+    .tool-card a.primary-launch {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 44px;
+      line-height: 1.25;
+    }
+    .tool-access {
+      margin-top: 0.75rem;
+      min-height: 20px;
+      color: #c0c6ff;
+      font-size: 0.875rem;
+    }
     .tool-card a:hover {
       background: #3b5cff;
     }
@@ -143,10 +155,17 @@
     </section>
 
     <section class="tool-card">
+      <h2>Traveller Character Sheet</h2>
+      <p>Track skills, wounds, and equipment during play. Save multiple characters and back them up as JSON.</p>
+      <div class="tool-access">ChatGPT sign-in and authorized access required.</div>
+      <a class="primary-launch" href="https://traveller-character-sheet-preview-dec5.hopsnbaer.chatgpt.site" target="_blank" rel="noopener" aria-label="Launch Traveller Character Sheet">Launch Tool</a>
+    </section>
+
+    <section class="tool-card">
       <h2>Traveller Vehicle Builder</h2>
       <p>Build the ride your crew deserves—or the one they can afford. Add armour, weapons and seats, then see what still fits.</p>
       <div class="tool-visits"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhits.sh%2Fapi%2Furns%2Fowlsnestnh.github.io%2FTraveller-Tools%2Ftools%2Fvehicle-builder&amp;query=%24.total&amp;label=visits&amp;color=2b4cff" alt="Shared visit count" height="20" referrerpolicy="no-referrer" title="Approximate tool opens since October 3, 2026; totals may be delayed."></div>
-      <a href="tools/vehicle-builder/" target="_blank" rel="noopener">Launch Tool</a>
+      <a class="primary-launch" href="tools/vehicle-builder/" target="_blank" rel="noopener" aria-label="Launch Vehicle Builder">Launch Tool</a>
       <a class="alternate-link" href="tools/vehicle-builder/worksheet.html" target="_blank" rel="noopener">Alternate Worksheet</a>
       <a class="changelog-link" href="changes/vehicle.html">Vehicle Changelog</a>
     </section>
@@ -155,7 +174,7 @@
       <h2>Robot Builder - Beta</h2>
       <p>Build a robot across six construction stages, check what fits, and save or print the result. Ordinary and special construction paths keep source limits and referee choices visible.</p>
       <div class="tool-visits"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhits.sh%2Fapi%2Furns%2Fowlsnestnh.github.io%2FTraveller-Tools%2Ftools%2Frobot-builder&amp;query=%24.total&amp;label=visits&amp;color=2b4cff" alt="Robot Builder visit count unavailable" height="20" referrerpolicy="no-referrer" title="Approximate robot tool opens since November 8, 2026; totals may be delayed or unavailable."></div>
-      <a href="tools/robot-builder/" target="_blank" rel="noopener">Open Robot Builder</a>
+      <a class="primary-launch" href="tools/robot-builder/" target="_blank" rel="noopener" aria-label="Launch Robot Builder">Launch Tool</a>
       <a class="alternate-link" href="tools/robot-builder/worksheet.html" target="_blank" rel="noopener">Alternate Worksheet</a>
       <a class="changelog-link" href="changes/robot.html">Robot Builder Changelog</a>
     </section>
