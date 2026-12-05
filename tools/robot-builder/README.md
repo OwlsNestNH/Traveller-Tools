@@ -23,6 +23,12 @@ The coverage matrix and remaining construction inventory track concrete construc
 
 The six navigation stages retain the Handbook names: Chassis Size, Locomotion, Physical Options, Robot Brain, Skill Packages, Finalisation. Special construction paths provide their own metadata and rules.
 
+## Alternate worksheet
+
+Open [Alternate Worksheet](worksheet.html) for a construction overview and live statistics in the vehicle worksheet's green-and-white style. The [original builder](index.html) remains available, and all six full construction stages use the same application API and rules.
+
+Both views share named designs saved in this browser, the design JSON format and printable outputs. Save before changing views, then load that design in the other view; unsaved drafts are not transferred. Export/import JSON remains the portable option for another browser or device.
+
 ## Sources and coverage
 
 The implementation cites printed pages of **Robot Handbook (Mongoose Publishing, 2022)**. Core characteristic DMs follow **Traveller Core Rulebook Update 2022**, p9. Long-range missile case procurement additionally cites **High Guard Update 2022**, pp 36-37, using the inspected revised printing (copyright 2026). Individual long-range pricing remains unresolved. A bounded forty-three-device miscellaneous-implant subset cites **Central Supply Catalogue Update 2023**, pp 63-65, 73-79, 82-83, 86, 88, 90-91, 105-107, 121, 125-126 and 129-130, from its revised printing (copyright 2026); these edition-specific choices do not replace Core rows. One hundred and thirty-three additional weapon profiles (thirty-one slug, twenty-two energy, twenty-seven heavy, thirty-nine melee, five archaic, two standard-ammunition launchers and seven direct payloads) plus six wearable-only acquisitions and twenty source-specific weapon accessories cite the same CSC printing, pp131-155 and 157-179, with distinct source IDs rather than overwriting Core profiles. Source books and private research files are not included in this repository. The standard deconstruction chamber uses the explicit Robot Handbook p119 installation row. Five fixed-purpose drone/swarm consoles from pp 119 and 122 use their printed masses through the p92 miscellaneous-implant route; they do not become generic computers. The older spreadsheet is not an authoritative source.

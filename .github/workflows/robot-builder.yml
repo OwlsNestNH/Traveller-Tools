@@ -52,6 +52,7 @@ jobs:
           node tools/robot-builder/verification/reference-sheet-browser.mjs "$RUNNER_TEMP/robot-playwright/node_modules/playwright"
           node tools/robot-builder/verification/release-browser.mjs "$RUNNER_TEMP/robot-playwright/node_modules/playwright"
           node tools/robot-builder/verification/browser.mjs "$RUNNER_TEMP/robot-playwright/node_modules/playwright"
+          node tools/robot-builder/verification/worksheet-browser.mjs "$RUNNER_TEMP/robot-playwright/node_modules/playwright"
           node tools/robot-builder/verification/handbook-skill-coverage-browser.mjs "$RUNNER_TEMP/robot-playwright/node_modules/playwright"
           node tools/robot-builder/verification/handbook-special-software-browser.mjs "$RUNNER_TEMP/robot-playwright/node_modules/playwright"
           node tools/robot-builder/verification/construction-browser.mjs "$RUNNER_TEMP/robot-playwright/node_modules/playwright"
