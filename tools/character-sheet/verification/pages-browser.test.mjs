@@ -15,7 +15,7 @@ const browser=await chromium.launch({headless:true});
 try{
  const context=await browser.newContext({acceptDownloads:true}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await context.route('**/*',route=>route.request().url().startsWith(origin)?route.continue():route.abort());
- await context.addInitScript(keys=>{for(const k of keys)if(localStorage.getItem(k)===null)localStorage.setItem(k,'sentinel-'+k);},keys);
+ await context.addInitScript(({keys,origin})=>{if(location.origin!==origin)return;for(const k of keys)if(localStorage.getItem(k)===null)localStorage.setItem(k,'sentinel-'+k);},{keys,origin});
  assert.equal((await page.goto(origin+prefix)).status(),200);const popup=context.waitForEvent('page');await page.getByRole('link',{name:'Launch Traveller Character Sheet',exact:true}).click();const sheet=await popup;sheet.on('pageerror',e=>errors.push(e.message));await sheet.waitForLoadState();
  assert.equal(new URL(sheet.url()).pathname,prefix+'tools/character-sheet/');assert.equal(await sheet.locator('#cs-character-name').innerText(),'New traveller');
  await sheet.locator('#cs-import-json').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});await sheet.getByRole('heading',{name:'Disposable Pages Fixture',exact:true}).waitFor();
