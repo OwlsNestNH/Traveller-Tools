@@ -14,7 +14,10 @@ test('homepage exposes source-assisted beta fourth and Ship Combat before the re
  assert.deepEqual(cards.map(card=>card.match(/<h2>(.*?)<\/h2>/)[1]),['Nav Calculator','Traveller Tool Locker','Traveller Ship Operations — Beta','Character Generator - Beta','Traveller Character Sheet','Traveller Vehicle Builder','Robot Builder - Beta','Ship Combat Alpha','Ship’s Log &amp; Ledger']);
  const sheet=cards[4];
  assert.match(sheet,/<h2>Traveller Character Sheet<\/h2>/);
- assert.match(sheet,/ChatGPT sign-in and authorized access required/);
+ assert.match(sheet,/No sign-in required\. Saves stay in your browser\./);
+ assert.deepEqual([...sheet.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match=>match[1]),['tools/character-sheet/','changes/character-sheet.html']);
+ assert.match(sheet,/<a class="primary-launch" href="tools\/character-sheet\/" target="_blank" rel="noopener" aria-label="Launch Traveller Character Sheet">Launch Tool<\/a>/);
+ assert.match(sheet,/<a class="changelog-link" href="changes\/character-sheet.html">Character Sheet Changelog<\/a>/);
  assert.deepEqual(cards.filter(card=>card!==sheet).map(card=>[...card.matchAll(/<a\b[^>]*href="(tools\/[^"]+)"/g)][0][1]),['tools/nav-calculator/','tools/traveller_tools_buttons/','tools/trade-route-calculator/','tools/character-generator/','tools/vehicle-builder/','tools/robot-builder/','tools/ship-combat-alpha/','tools/traveller_ship_logger_v2/']);
  assert.match(cards[3],/source-assisted beta/);assert.match(cards[3],/Zhodani are deferred/);assert.match(cards[3],/href="changes\/character.html"/);
  assert.equal((home.match(/img.shields.io\/badge\/dynamic\/json/g)||[]).length,8);
