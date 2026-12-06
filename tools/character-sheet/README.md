@@ -2,7 +2,7 @@
 
 Launch from the Tools homepage or `tools/character-sheet/`. No service, account, build step or private Sites runtime is required. JavaScript modules and the local import worker must be served over HTTP(S); opening the file directly is not supported.
 
-The sheet includes compact equipment rows and item dialogs, custom gear, independent base/current characteristics, wounds, Career, per-character JSON import/export, optional digital 2D rolls and physical-roll entry. Rolls never spend ammunition or apply outcomes automatically. Import skills from sheet JSON or the Generator; manual skill editing is not currently available.
+The sheet includes compact equipment rows and item dialogs, custom gear, independent base/current characteristics, wounds, Career, per-character JSON import/export, optional digital 2D rolls and physical-roll entry. Rolls never spend ammunition or apply outcomes automatically. Add, edit, or remove skills manually, or import them from sheet JSON or the Generator. Skill level 0, specialities, and optional default roll characteristics are preserved. Duplicate skill/speciality entries are rejected; skills linked to weapon attacks can be edited but must be retained.
 
 ## Moving existing characters
 
