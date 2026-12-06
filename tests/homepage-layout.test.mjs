@@ -73,8 +73,13 @@ try {
   ['Robot Builder Changelog','changes/robot.html']
  ]);
  const sheet=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Character Sheet',exact:true})});
- assert.match(await sheet.innerText(),/ChatGPT sign-in and authorized access required/);
- assert.equal(await sheet.getByRole('link',{name:'Launch Traveller Character Sheet',exact:true}).getAttribute('href'),'https://traveller-character-sheet-preview-dec5.hopsnbaer.chatgpt.site');
+ assert.match(await sheet.innerText(),/No sign-in required/);
+ assert.equal(await sheet.getByRole('link',{name:'Launch Traveller Character Sheet',exact:true}).getAttribute('href'),'tools/character-sheet/');
+ await sheet.getByRole('link',{name:'Character Sheet Changelog',exact:true}).click();
+ assert.equal(await page.getByRole('heading',{name:'Character Sheet changelog',exact:true}).count(),1);
+ assert.equal(await page.getByRole('link',{name:'Open Character Sheet',exact:true}).getAttribute('href'),'../tools/character-sheet/');
+ assert.match(await page.locator('main').innerText(),/Download JSON[\s\S]*Import JSON[\s\S]*private preview/);
+ await page.goBack();
  await vehicle.getByRole('link',{name:'Vehicle Changelog',exact:true}).click();
  assert.equal(await page.getByRole('link',{name:'Open Alternate Worksheet',exact:true}).getAttribute('href'),'../tools/vehicle-builder/worksheet.html');
  assert.match(await page.locator('main').innerText(),/December 4, 2026 · Alternate worksheet and construction rules/);

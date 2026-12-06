@@ -19,10 +19,11 @@ const html=fs.readFileSync(__dirname+'/../index.html','utf8');assert.equal((html
 const allCards = [...html.matchAll(/<section class="tool-card">([\s\S]*?)<\/section>/g)].map(match => match[1]);
 const sheetCard = allCards[4];
 assert.match(sheetCard, /<h2>Traveller Character Sheet<\/h2>/);
-assert.match(sheetCard, /ChatGPT sign-in and authorized access required/);
+assert.match(sheetCard, /No sign-in required/);
 assert.deepEqual([...sheetCard.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]),
- ['https://traveller-character-sheet-preview-dec5.hopsnbaer.chatgpt.site']);
-assert.doesNotMatch(sheetCard, /class="(?:tool-visits|changelog-link)"/);
+ ['tools/character-sheet/', 'changes/character-sheet.html']);
+assert.doesNotMatch(sheetCard, /class="tool-visits"/);
+assert.match(sheetCard, /class="changelog-link" href="changes\/character-sheet.html"/);
 const cards = allCards.filter(card => card !== sheetCard);
 assert.deepEqual(cards.map(card => card.match(/<h2>(.*?)<\/h2>/)[1]), [
  'Nav Calculator',
