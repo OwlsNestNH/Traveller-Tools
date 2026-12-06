@@ -88,9 +88,13 @@ try {
  await page.goBack();
  const char=page.locator('.tool-card').nth(3);
  assert.equal(await char.locator('a').first().getAttribute('href'),'tools/character-generator/');
- assert.equal(await char.locator('a').nth(1).getAttribute('href'),'changes/character.html');
+ const djv=char.getByRole('link',{name:'DJV Character Creator (External)',exact:true});
+ assert.equal(await djv.getAttribute('href'),'https://blog.tremlas.com/games/traveller/mongoose-v2-character-creator/');
+ assert.equal(await djv.getAttribute('target'),'_blank');
+ const characterChangelog=char.getByRole('link',{name:'Character Changelog',exact:true});
+ assert.equal(await characterChangelog.getAttribute('href'),'changes/character.html');
  for(let n=0;n<2;n++){
-  await char.locator('a').nth(1).click();
+  await characterChangelog.click();
   assert.match(page.url(),/changes\/character.html$/);
   await page.goBack();
  }
