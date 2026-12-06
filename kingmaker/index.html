@@ -27,6 +27,7 @@ const val=(v,min,max)=>v===""?null:number(Number(v),min,max);
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v)?v:{};
 const clone=x=>JSON.parse(JSON.stringify(x));
 const fresh=()=>({name:"",government:"",charter:"",capital:"",rd:"",notes:"",turn:1,phase:"Upkeep",level:null,pop:null,fame:null,rp:null,unrest:null,cons:null,size:null,control:null,xp:null,eventDC:null,agreements:null,nextDice:0,council:{},skills:{},attributes:{},goods:Object.fromEntries(GOODS.map(g=>[g,{stock:null,cap:null,sites:null}])),checks:[],towns:[],log:[]});
+const sample=()=>{const k=fresh();Object.assign(k,{name:"Oldegård",government:"Feudalism",charter:"Kingdom of Forard",capital:"Crescent Bay",rd:"9d6+7+8d6",level:6,pop:17490,fame:7,rp:0,unrest:2,agreements:9,eventDC:1,notes:"Sample from the screenshots. The parenthesized Fuel +18 was not counted as stock or production. Resource Dice and Event Check DC are copied as written; confirm before rolling. Turn 1 is a tracker placeholder."});k.goods={Food:{stock:0,cap:9,sites:17},Lumber:{stock:4,cap:13,sites:9},Luxuries:{stock:3,cap:8,sites:null},Fuel:{stock:3,cap:7,sites:null},Ore:{stock:2,cap:8,sites:2},Stone:{stock:6,cap:10,sites:4}};for(const [a,v,r] of [["Culture",11,11],["Economy",14,10],["Stability",12,null],["Loyalty",10,null]])k.attributes[a]={score:v,ruin:0,penalty:0,threshold:r};k.towns.push({name:"Crescent Bay",pop:null,happy:null,special:"",buildings:[],produces:[],custom:""});for(const [s,total,rank] of [["Agriculture",1,"Untrained"],["Arts",0,"Untrained"],["Boating",2,"Untrained"],["Defense",9,"Trained"],["Engineering",9,"Trained"],["Exploration",2,"Untrained"],["Intrigue",0,"Untrained"],["Politics",0,"Untrained"],["Scholarship",0,"Untrained"],["Statecraft",8,"Trained"],["Trade",12,"Expert"],["Warfare",8,"Trained"]])k.skills[s]={total,rank};return k;};
 const RANKS=["","Untrained","Trained","Expert","Master","Legendary"];
 const BUILDINGS=[...new Set(RULES.filter(([,p])=>p>=44&&p<=71).map(([s])=>s).filter(s=>!/Level (Buildings|Structures)|Structures - Explanations|Armies, Units/i.test(s)))].sort((a,b)=>a.localeCompare(b));
 function sanitize(data){
@@ -64,7 +65,7 @@ function undoLast(k){
  if(e.good){if(e.beforeStock===null||e.beforeDice===null||k.goods[e.good].stock!==e.beforeStock-e.qty||k.nextDice!==e.beforeDice+e.dice||(e.extra&&k.unrest!==e.beforeUnrest+e.extra))throw Error("Balances changed since the sale. Reconcile them manually before removing it.");k.goods[e.good].stock=e.beforeStock;k.nextDice=e.beforeDice;if(e.extra)k.unrest=e.beforeUnrest;}
  k.log.pop();
 }
-const initial=()=>({version:1,active:0,kingdoms:[fresh(),fresh(),fresh()]});
+const initial=()=>({version:1,active:0,kingdoms:[sample(),fresh(),fresh()]});
 let state=initial(),dirty=false,open=new Set(["actions","turn"]),selectedPhase="",saleTown="",activeRules=[];
 const get=()=>state.kingdoms[state.active];
 const page=p=>`<span class="source">Handbook p. ${p}</span>`;
