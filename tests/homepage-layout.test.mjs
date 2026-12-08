@@ -41,6 +41,19 @@ try {
    assert.ok(a.height>=44 && Math.abs(a.height-primary[0].height)<1,width+': primary heights');
    assert.ok(Math.abs(a.width-primary[0].width)<1,width+': primary widths');
   }
+  const actions=await page.locator('.tool-card > a').evaluateAll(links=>links.map(a=>{
+   const style=getComputedStyle(a), bounds=a.getBoundingClientRect();
+   return {width:bounds.width,height:bounds.height,fill:style.backgroundColor,color:style.color,corner:style.borderRadius,weight:style.fontWeight};
+  }));
+  assert.equal(actions.length,19);
+  for(const action of actions) {
+   assert.equal(action.fill,actions[0].fill,width+': tool card button fill');
+   assert.equal(action.color,actions[0].color,width+': tool card button text');
+   assert.equal(action.corner,actions[0].corner,width+': tool card button corners');
+   assert.equal(action.weight,actions[0].weight,width+': tool card button weight');
+   assert.equal(action.height,44,width+': tool card button height');
+   assert.ok(Math.abs(action.width-actions[0].width)<1,width+': tool card button width');
+  }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+': page overflow');
   for (const r of rows) {
    for (const b of r.buttons) { assert.ok(!b.clipped,width+': clipped '+b.text); assert.ok(b.x>=r.card.x&&b.right<=r.card.right&&b.bottom<=r.card.bottom,width+': button outside card'); }
