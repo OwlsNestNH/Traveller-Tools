@@ -54,25 +54,22 @@
       color: #c0c6ff;
       flex-grow: 1;
     }
-    .tool-card a {
-      margin-top: 1rem;
+    .tool-card > a {
+      align-self: start;
+      box-sizing: border-box;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0.6rem 1rem;
-      background: #2b4cff;
-      color: #fff;
-      text-decoration: none;
-      border-radius: 4px;
-      text-align: center;
-      font-weight: 600;
-    }
-    .tool-card > a:not(.alternate-link, .changelog-link) {
-      align-self: start;
-      box-sizing: border-box;
       width: 100%;
       height: 44px;
+      margin-top: 1rem;
       padding: 0 0.65rem;
+      background: #2b4cff;
+      color: #fff;
+      border-radius: 4px;
+      text-decoration: none;
+      text-align: center;
+      font-weight: 600;
       line-height: 1.25;
     }
     .tool-access {
@@ -84,10 +81,7 @@
     .tool-card a:hover {
       background: #3b5cff;
     }
-    .tool-card a:is(.changelog-link,.alternate-link) { margin-top:0.5rem; background:transparent; border:1px solid #56658c; color:#cbd5ff; font-weight:500; }
-    .tool-card a.changelog-link:hover { background:#202b43; }
-    .tool-card a.alternate-link { background:#1d2b52; border-color:#7791ff; color:#f2f5ff; font-weight:600; }
-    .tool-card a.alternate-link:hover { background:#2a3f76; }
+    .tool-card > a:is(.changelog-link, .alternate-link) { margin-top: 0.5rem; }
     .tool-card a:focus-visible { outline:3px solid #b9c7ff; outline-offset:3px; }
     .archive-button { display:inline-block; padding:0.65rem 1rem; margin:0 1rem 0.5rem 0; background:#2b4cff; color:#fff; border-radius:4px; text-decoration:none; font-weight:600; }
     .archive-button:focus-visible { outline:3px solid #b9c7ff; outline-offset:3px; }
@@ -153,7 +147,6 @@
       <p>Build a Human, Aslan, Vargr or Aezorgh Traveller with a live character sheet and an always-on action log. This source-assisted beta still needs your books and referee for some steps; Zhodani are deferred.</p>
       <div class="tool-visits"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fhits.sh%2Fapi%2Furns%2Fowlsnestnh.github.io%2FTraveller-Tools%2Ftools%2Fcharacter-generator&amp;query=%24.total&amp;label=visits&amp;color=2b4cff" alt="Character Generator visit count unavailable" height="20" referrerpolicy="no-referrer" title="Approximate character tool opens since November 9, 2026; totals may be delayed or unavailable."></div>
       <a href="tools/character-generator/" target="_blank" rel="noopener">Launch Tool</a>
-      <a class="alternate-link" href="https://blog.tremlas.com/games/traveller/mongoose-v2-character-creator/" target="_blank" rel="noopener noreferrer">DJV Character Creator (External)</a>
       <a class="changelog-link" href="changes/character.html">Character Changelog</a>
     </section>
 

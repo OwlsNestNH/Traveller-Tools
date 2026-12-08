@@ -9,10 +9,10 @@ const browser = await chromium.launch({headless:true, ...(process.env.HOME_BROWS
 try {
  const page = await browser.newPage();
  // The homepage is static. Serve only its own files and stub remote badges, so tests never increment production counters.
- await page.route('**/*', async route => {
+ await page.context().route('**/*', async route => {
   const url = new URL(route.request().url());
   if (url.hostname === 'homepage.test') {
-   const file = path.join(root, url.pathname === '/' ? 'index.html' : url.pathname);
+   const file = path.join(root, url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname);
    try { await route.fulfill({body:await readFile(file),contentType:file.endsWith('.html')?'text/html':file.endsWith('.css')?'text/css':'text/javascript'}); }
    catch { await route.fulfill({status:404,body:'Not found'}); }
   } else if (url.hostname === 'img.shields.io') {
@@ -40,6 +40,19 @@ try {
    assert.equal(a.background,primary[0].background);
    assert.ok(a.height>=44 && Math.abs(a.height-primary[0].height)<1,width+': primary heights');
    assert.ok(Math.abs(a.width-primary[0].width)<1,width+': primary widths');
+  }
+  const actions=await page.locator('.tool-card > a').evaluateAll(links=>links.map(a=>{
+   const style=getComputedStyle(a), bounds=a.getBoundingClientRect();
+   return {width:bounds.width,height:bounds.height,fill:style.backgroundColor,color:style.color,corner:style.borderRadius,weight:style.fontWeight};
+  }));
+  assert.equal(actions.length,19);
+  for(const action of actions) {
+   assert.equal(action.fill,actions[0].fill,width+': tool card button fill');
+   assert.equal(action.color,actions[0].color,width+': tool card button text');
+   assert.equal(action.corner,actions[0].corner,width+': tool card button corners');
+   assert.equal(action.weight,actions[0].weight,width+': tool card button weight');
+   assert.equal(action.height,44,width+': tool card button height');
+   assert.ok(Math.abs(action.width-actions[0].width)<1,width+': tool card button width');
   }
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+': page overflow');
   for (const r of rows) {
@@ -88,9 +101,24 @@ try {
  await page.goBack();
  const char=page.locator('.tool-card').nth(3);
  assert.equal(await char.locator('a').first().getAttribute('href'),'tools/character-generator/');
- const djv=char.getByRole('link',{name:'DJV Character Creator (External)',exact:true});
- assert.equal(await djv.getAttribute('href'),'https://blog.tremlas.com/games/traveller/mongoose-v2-character-creator/');
+ const djvUrl='https://blog.tremlas.com/games/traveller/mongoose-v2-character-creator/';
+ assert.equal(await page.locator(`a[href="${djvUrl}"]`).count(),0,'DJV must not be advertised on the splash page');
+ const lockerCard=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Tool Locker',exact:true})});
+ const [locker]=await Promise.all([page.waitForEvent('popup'),lockerCard.getByRole('link',{name:'Launch Tool',exact:true}).click()]);
+ locker.on('pageerror',e=>errors.push(e.message));
+ await locker.waitForLoadState('domcontentloaded');
+ assert.match(locker.url(),/tools\/traveller_tools_buttons\/$/);
+ const pc=locker.locator('section.card').filter({has:locker.getByRole('heading',{name:'PC Generation (and NPC with extra steps)',exact:true})});
+ const djv=pc.locator(`a[href="${djvUrl}"]`);
+ await djv.waitFor({state:'visible'});
+ assert.equal(await djv.locator('.label').textContent(),'DJV Character Creator — Tremlas');
+ assert.equal(await locker.locator(`a[href="${djvUrl}"]`).count(),1);
+ assert.equal(await djv.getAttribute('href'),djvUrl);
  assert.equal(await djv.getAttribute('target'),'_blank');
+ assert.equal(await djv.getAttribute('rel'),'noopener noreferrer');
+ await locker.locator('#search').fill('DJV');
+ assert.equal(await djv.isVisible(),true);
+ await locker.close();
  const characterChangelog=char.getByRole('link',{name:'Character Changelog',exact:true});
  assert.equal(await characterChangelog.getAttribute('href'),'changes/character.html');
  for(let n=0;n<2;n++){
