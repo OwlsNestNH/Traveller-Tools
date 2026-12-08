@@ -9,10 +9,10 @@ const browser = await chromium.launch({headless:true, ...(process.env.HOME_BROWS
 try {
  const page = await browser.newPage();
  // The homepage is static. Serve only its own files and stub remote badges, so tests never increment production counters.
- await page.route('**/*', async route => {
+ await page.context().route('**/*', async route => {
   const url = new URL(route.request().url());
   if (url.hostname === 'homepage.test') {
-   const file = path.join(root, url.pathname === '/' ? 'index.html' : url.pathname);
+   const file = path.join(root, url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname);
    try { await route.fulfill({body:await readFile(file),contentType:file.endsWith('.html')?'text/html':file.endsWith('.css')?'text/css':'text/javascript'}); }
    catch { await route.fulfill({status:404,body:'Not found'}); }
   } else if (url.hostname === 'img.shields.io') {
@@ -88,9 +88,22 @@ try {
  await page.goBack();
  const char=page.locator('.tool-card').nth(3);
  assert.equal(await char.locator('a').first().getAttribute('href'),'tools/character-generator/');
- const djv=char.getByRole('link',{name:'DJV Character Creator (External)',exact:true});
- assert.equal(await djv.getAttribute('href'),'https://blog.tremlas.com/games/traveller/mongoose-v2-character-creator/');
+ const djvUrl='https://blog.tremlas.com/games/traveller/mongoose-v2-character-creator/';
+ assert.equal(await page.locator(`a[href="${djvUrl}"]`).count(),0,'DJV must not be advertised on the splash page');
+ const lockerCard=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Tool Locker',exact:true})});
+ const [locker]=await Promise.all([page.waitForEvent('popup'),lockerCard.getByRole('link',{name:'Launch Tool',exact:true}).click()]);
+ locker.on('pageerror',e=>errors.push(e.message));
+ assert.match(locker.url(),/tools\/traveller_tools_buttons\/$/);
+ const pc=locker.locator('section.card').filter({has:locker.getByRole('heading',{name:'PC Generation (and NPC with extra steps)',exact:true})});
+ const djv=pc.getByRole('link',{name:'DJV Character Creator — Tremlas',exact:true});
+ await djv.waitFor({state:'visible'});
+ assert.equal(await locker.locator(`a[href="${djvUrl}"]`).count(),1);
+ assert.equal(await djv.getAttribute('href'),djvUrl);
  assert.equal(await djv.getAttribute('target'),'_blank');
+ assert.equal(await djv.getAttribute('rel'),'noopener noreferrer');
+ await locker.locator('#search').fill('DJV');
+ assert.equal(await djv.isVisible(),true);
+ await locker.close();
  const characterChangelog=char.getByRole('link',{name:'Character Changelog',exact:true});
  assert.equal(await characterChangelog.getAttribute('href'),'changes/character.html');
  for(let n=0;n<2;n++){
