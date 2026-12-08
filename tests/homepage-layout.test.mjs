@@ -93,10 +93,12 @@ try {
  const lockerCard=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Tool Locker',exact:true})});
  const [locker]=await Promise.all([page.waitForEvent('popup'),lockerCard.getByRole('link',{name:'Launch Tool',exact:true}).click()]);
  locker.on('pageerror',e=>errors.push(e.message));
+ await locker.waitForLoadState('domcontentloaded');
  assert.match(locker.url(),/tools\/traveller_tools_buttons\/$/);
  const pc=locker.locator('section.card').filter({has:locker.getByRole('heading',{name:'PC Generation (and NPC with extra steps)',exact:true})});
- const djv=pc.getByRole('link',{name:'DJV Character Creator — Tremlas',exact:true});
+ const djv=pc.locator(`a[href="${djvUrl}"]`);
  await djv.waitFor({state:'visible'});
+ assert.equal(await djv.locator('.label').textContent(),'DJV Character Creator — Tremlas');
  assert.equal(await locker.locator(`a[href="${djvUrl}"]`).count(),1);
  assert.equal(await djv.getAttribute('href'),djvUrl);
  assert.equal(await djv.getAttribute('target'),'_blank');
