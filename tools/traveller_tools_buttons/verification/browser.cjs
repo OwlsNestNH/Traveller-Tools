@@ -98,6 +98,8 @@ const fs=require('node:fs');
  await page.getByRole('link',{name:'Tool Locker Changelog'}).click();assert.ok(page.url().endsWith('/changes/locker.html'));
  assert.equal(await page.getByRole('heading',{name:/CyborgPrime Traveller RPG Resources/}).count(),1);
  await page.getByRole('link',{name:'Open Traveller Tool Locker'}).click();
+ await page.getByRole('button',{name:'Other Tools & Resources',exact:true}).click();
+ await page.locator('#search').fill('CyborgPrime Traveller RPG Resources');
  const cyborg=page.getByRole('link',{name:/CyborgPrime Traveller RPG Resources/});
  assert.equal(await cyborg.count(),1);
  assert.equal(await cyborg.locator('xpath=ancestor::section').getAttribute('data-section'),'Other Tools & Resources');
