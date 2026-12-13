@@ -57,7 +57,6 @@ import {notesConnectionsView} from './notes-connections-view.mjs';
 import {emptyStatisticsView,statisticsCardsView,statisticsSummaryView,statisticsControlsView,statisticsRollFeedback,statisticsRollFeedbackView} from './characteristics-presentation.mjs';
 import {openingInfoButton,mountOpeningHelp} from './opening-help.mjs';
 import {createSimpleLogViewer} from './simple-log-viewer.mjs';
-import {simpleActionLog} from './simple-log.mjs';
 import {ledgerDetailsView,syncCreditSelection,creditPurchasePayload} from './finalization-ledgers.mjs';
 import {equipmentFinalizationView,deferredEquipmentSummary,mountEquipmentDialog} from './equipment-finalization.mjs';
 import {equipmentCatalogueView,syncEquipmentCatalogue} from './equipment-catalogue.mjs';
@@ -202,17 +201,7 @@ function inspectHistory(raw,original=null,issue=''){
  $('#legacy-text').disabled=inspectionHistory===null;
 }
 function closeHistory(){inspectionRaw=null;inspectionOriginal=null;inspectionHistory=null;$('#legacy-history').hidden=true;$('#legacy-actions').replaceChildren();}
-const viewSwitch=$('#character-view-switch');
-if(viewSwitch&&new URLSearchParams(location.search).get('api')==='local'){
- const target=new URL(viewSwitch.href);target.searchParams.set('api','local');viewSwitch.href=target.href;
-}
-const inlineHistory=$('#compact-roll-history');
-function refreshCompactHistory(){
- if(inlineHistory?.open)$('#compact-roll-text').textContent=simpleActionLog(projection?.log)||'No recorded rolls or choices yet.';
-}
-inlineHistory?.addEventListener('toggle',refreshCompactHistory);
 function setBusy(value){
- if(viewSwitch)viewSwitch.hidden=value||isEmbeddedScreenReview||!projection?.ok||!!storageWarning||recoveryRaw!==null;
  busy=value;queueMicrotask(()=>window.CrowTechnicalError?.refresh());
  if(projection?.state.stage==='background')syncBackgroundSkills(document,projection.state,backgroundDraft?.skills??[],{esc},value);
  if(value){for(const el of document.querySelectorAll('button,input[type=file],#character-notes'))if(!el.disabled){el.dataset.busyDisabled='true';el.disabled=true;}}
@@ -581,7 +570,6 @@ function render(){
  if($('#clan-share-panel'))$('#clan-share-panel').open=shareDraft.open??false;if($('#clan-share-kind')&&shareDraft.kind)$('#clan-share-kind').value=shareDraft.kind;syncClanShareControls(shareDraft.lot);if($('#land-claim-panel'))$('#land-claim-panel').open=landOpen??false;syncLandClaimControls();if($('#aslan-access-panel'))$('#aslan-access-panel').open=accessOpen??false;syncAslanAccessControls();
  if(lifeDraft&&$('#core-life-decision')?.dataset.lifeEventId===lifeDraft.id)for(const field of lifeDraft.fields){const input=document.getElementById(field.id);if(input){input.value=field.value;input.checked=field.checked;}}syncCoreLifeEventControls($);
  if(lawyerDraft&&$('#prisoner-lawyer')?.dataset.lawyerId===lawyerDraft.id)for(const field of lawyerDraft.fields){const input=document.getElementById(field.id);if(input){input.value=field.value;input.checked=field.checked;}}syncPrisonerLawyerControls($);
- refreshCompactHistory();
  $('#sheet').innerHTML=sheetView(projection.state);[...document.querySelectorAll('#sheet details, #statistics-gm-controls details')].forEach(d=>d.open=previousDetails.get(detailKey(d))??false);
  for(const [selector,value] of [['#gm-task',gmDraft.task],['#gm-field',gmDraft.field],['#gm-roll-choice',gmDraft.roll],['#gm-restore-choice',gmDraft.restore]]){const select=$(selector);if(select&&[...select.options].some(option=>option.value===value&&!option.disabled))select.value=value;}
  if(state.stage==='statistics')syncCharacterPortrait(state.character.species,(state.character.identityGender??state.character.gender)==='female'?'female':'male');
