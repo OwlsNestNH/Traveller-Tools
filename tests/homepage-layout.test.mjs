@@ -24,6 +24,12 @@ try {
   await page.setViewportSize({width,height:1000});
   await page.goto('http://homepage.test/');
   await page.locator('.tool-visits img').first().waitFor();
+  const character=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Character Generator - Beta',exact:true})});
+  assert.deepEqual(await character.locator('a').evaluateAll(links=>links.map(a=>[a.textContent.trim(),a.getAttribute('href')])),[
+   ['Launch Tool','tools/character-generator/'],
+   ['Compact View','tools/character-generator/compact.html'],
+   ['Character Changelog','changes/character.html']
+  ],width+': Character Generator launch options');
   const rows=await page.locator('.tool-card').evaluateAll(cards=>cards.map(card=>{
    const rect=n=>{const b=n.getBoundingClientRect(); return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,height:b.height};};
    return {card:rect(card),visits:rect(card.querySelector('.tool-visits, .tool-access')),buttons:[...card.querySelectorAll('a')].map(a=>({...rect(a),text:a.textContent,clipped:a.scrollWidth>a.clientWidth||a.scrollHeight>a.clientHeight}))};
@@ -45,7 +51,7 @@ try {
    const style=getComputedStyle(a), bounds=a.getBoundingClientRect();
    return {width:bounds.width,height:bounds.height,fill:style.backgroundColor,color:style.color,corner:style.borderRadius,weight:style.fontWeight};
   }));
-  assert.equal(actions.length,19);
+  assert.equal(actions.length,20);
   for(const action of actions) {
    assert.equal(action.fill,actions[0].fill,width+': tool card button fill');
    assert.equal(action.color,actions[0].color,width+': tool card button text');
@@ -99,8 +105,21 @@ try {
  assert.equal(await page.getByRole('heading',{name:'Outside scope: new conventional builds only',exact:true}).count(),1);
  assert.match(await page.locator('main').innerText(),/Refits and repairs.*127–130[\s\S]*Biological vehicles.*131–136[\s\S]*orbital trajectories and rocket staging/);
  await page.goBack();
- const char=page.locator('.tool-card').nth(3);
+ const char=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Character Generator - Beta',exact:true})});
  assert.equal(await char.locator('a').first().getAttribute('href'),'tools/character-generator/');
+ const compactLink=char.getByRole('link',{name:'Compact View',exact:true});
+ assert.equal(await compactLink.getAttribute('target'),'_blank');
+ assert.equal(await compactLink.getAttribute('rel'),'noopener');
+ for (const width of [1440,320]) {
+  await page.setViewportSize({width,height:1000});
+  const [compact]=await Promise.all([page.waitForEvent('popup'),compactLink.click()]);
+  compact.on('pageerror',e=>errors.push(e.message));
+  await compact.waitForLoadState('domcontentloaded');
+  assert.equal(compact.url(),'http://homepage.test/tools/character-generator/compact.html');
+  assert.match(await compact.title(),/^Compact View · Traveller Character Generator/);
+  await compact.getByRole('link',{name:'Open Full View',exact:true}).waitFor({state:'visible'});
+  await compact.close();
+ }
  const djvUrl='https://blog.tremlas.com/games/traveller/mongoose-v2-character-creator/';
  assert.equal(await page.locator(`a[href="${djvUrl}"]`).count(),0,'DJV must not be advertised on the splash page');
  const lockerCard=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Tool Locker',exact:true})});

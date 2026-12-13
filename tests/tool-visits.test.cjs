@@ -37,9 +37,10 @@ assert.deepEqual(cards.map(card => card.match(/<h2>(.*?)<\/h2>/)[1]), [
 ], 'The eight existing tools keep their relative order.');
 for (const [index, tool, changelog] of [[3, 'character-generator', 'character'], [6, 'ship-combat-alpha', 'combat']]) {
  const card = cards[index];
+ const alternate = tool === 'character-generator' ? ['tools/character-generator/compact.html'] : [];
  assert.deepEqual([...card.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]), [
-  `tools/${tool}/`, `changes/${changelog}.html`
- ], `${tool} must retain its own launch and changelog links.`);
+  `tools/${tool}/`, ...alternate, `changes/${changelog}.html`
+ ], `${tool} must retain its own launch and changelog links and any dedicated alternate.`);
  assert.match(card, new RegExp(`<a href="tools/${tool}/" target="_blank" rel="noopener">`));
  assert.match(card, new RegExp(`<a class="changelog-link" href="changes/${changelog}\\.html">`));
  const badges = [...card.matchAll(/<img\b[^>]*src="([^"]+)"/g)];
