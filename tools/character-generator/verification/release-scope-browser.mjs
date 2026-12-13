@@ -5,6 +5,11 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {createServer} from '../server.mjs';
 import {createSession,execute,exportSession} from '../engine/session.mjs';
+import {assignmentSetup,run,force,settleAssignment} from './assignment-fixtures.mjs';
+const army=settleAssignment(force(run(assignmentSetup('recorded-total-29'),'skip-precareer'),'career',{id:'core.army',assignment:'infantry'},[6,6]));
+const compactFixture=run(army,'gm-override',{field:'stat.STR',value:9,reason:'Synthetic Compact View browser check'});
+assert.equal(compactFixture.state.stage,'survival');
+const compactRaw=exportSession(compactFixture.session);
 const require=createRequire(import.meta.url),{chromium}=require(process.argv[2]||'playwright');
 const key='traveller-character-generator.v1',out=new URL('./artifacts/',import.meta.url);await mkdir(out,{recursive:true});
 const raw=exportSession(execute(createSession('deferred-browser'),{type:'setup',payload:{species:'zhodani',name:'Preserved old Traveller'}}).session);
@@ -27,6 +32,41 @@ try{
    await page.reload();await page.locator('#recovery-inspect').waitFor();assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),raw);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
    const name='release-scope-'+width+(transport?'-http':'-static');await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),fullPage:true});checks.push({name,pass:true});
+  }finally{await context.close();}
+ }
+ for(const width of [1440,320])for(const transport of ['', '?api=local']){
+  const context=await browser.newContext({viewport:{width,height:950}}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  const saved=()=>page.evaluate(k=>localStorage.getItem(k),key);
+  try{
+   await page.goto(origin+'/'+transport);
+   await page.locator('#character-view-switch').waitFor();
+   await page.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key,raw:compactRaw});
+   await page.reload();
+   await page.getByRole('link',{name:'Open Compact View'}).click();
+   await page.waitForURL(origin+'/compact.html'+transport);
+   await page.getByRole('link',{name:'Open Full View'}).waitFor();
+   assert.equal(await saved(),compactRaw,'opening the alternate page does not change the saved session');
+   const history=page.locator('#compact-roll-history');
+   assert.equal(await history.evaluate(el=>el.open),false);
+   await history.locator('summary').click();
+   assert.match(await history.innerText(),/Action/);
+   assert.equal(await saved(),compactRaw,'opening inline history does not change the saved session');
+   const prior=JSON.parse(compactRaw).events.length;
+   await page.locator('[data-action=survival-check]').click();
+   await page.waitForFunction(({key,prior})=>JSON.parse(localStorage.getItem(key)).events.length===prior+1,{key,prior});
+   const accepted=await saved();
+   assert.match(await history.innerText(),/Survival: \[6, 5\]/);
+   assert.equal(await page.locator('#sheet h2').count(),1);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+   assert.equal(await page.locator('#workspace').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#sheet').getBoundingClientRect().top),true);
+   const name='compact-view-'+width+(transport?'-http':'-static');
+   await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),fullPage:true});
+   await page.getByRole('link',{name:'Open Full View'}).click();
+   await page.waitForURL(origin+'/index.html'+transport);
+   await page.locator('#last-action-result').waitFor();
+   assert.equal(await page.locator('#compact-roll-history').count(),0);
+   assert.equal(await saved(),accepted,'returning to full view neither rerolls nor changes the saved session');
+   checks.push({name,pass:true});
   }finally{await context.close();}
  }
  assert.deepEqual(errors,[]);await writeFile(new URL('release-scope-browser-results.json',out),JSON.stringify({checks,errors},null,2));console.log(JSON.stringify({checks,errors}));
