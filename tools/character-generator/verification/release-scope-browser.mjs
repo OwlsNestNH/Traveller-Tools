@@ -49,16 +49,27 @@ try{
    const history=page.locator('#compact-roll-history');
    assert.equal(await history.evaluate(el=>el.open),false);
    await history.locator('summary').click();
-   assert.match(await history.innerText(),/Action/);
+   // The browser queues the native details toggle after the click. Wait for the saved log to render.
+   await page.waitForFunction(()=>document.querySelector('#compact-roll-text')?.textContent.includes('Action 1:'));
    assert.equal(await saved(),compactRaw,'opening inline history does not change the saved session');
    const prior=JSON.parse(compactRaw).events.length;
    await page.locator('[data-action=survival-check]').click();
    await page.waitForFunction(({key,prior})=>JSON.parse(localStorage.getItem(key)).events.length===prior+1,{key,prior});
    const accepted=await saved();
    assert.match(await history.innerText(),/Survival: \[6, 5\]/);
-   assert.equal(await page.locator('#sheet h2').count(),1);
+   const recordHeading=page.locator('#army-career-overview h2');
+   assert.equal(await recordHeading.count(),1);
+   assert.equal(await recordHeading.innerText(),'Your Traveller');
+   assert.equal(await page.locator('#army-career-rail #sheet').count(),1);
+   assert.notEqual(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgba(0, 0, 0, 0)','Keep a readable background when removing the shared hero image or gradient');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-   assert.equal(await page.locator('#workspace').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('#sheet').getBoundingClientRect().top),true);
+   const layout=await page.evaluate(()=>{
+    const bounds=id=>document.getElementById(id).getBoundingClientRect();
+    const decision=bounds('army-career-dialog'),record=bounds('army-career-rail'),log=bounds('compact-roll-history');
+    return {stacked:decision.bottom<=record.top+1&&record.bottom<=log.top+1,
+     aligned:[record,log].every(panel=>Math.abs(panel.left-decision.left)<=1&&Math.abs(panel.right-decision.right)<=1)};
+   });
+   assert.deepEqual(layout,{stacked:true,aligned:true},'Career decision, record, and history share a single column');
    const name='compact-view-'+width+(transport?'-http':'-static');
    await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),fullPage:true});
    await page.getByRole('link',{name:'Open Full View'}).click();

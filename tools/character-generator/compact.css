@@ -1,11 +1,13 @@
 /* Presentation only. Both pages use the same app and stored session. */
 .view-switch{width:min(1440px,calc(100% - 48px));margin:0 auto 1rem}
 @media screen {
- body.compact-view{background-image:none}
- body.compact-view header,body.compact-view .toolbar,body.compact-view .view-switch,body.compact-view .layout,body.compact-view .notice,body.compact-view footer,body.compact-view #message,#compact-roll-history{width:min(52rem,calc(100% - 28px));margin-inline:auto}
+ body.compact-view{background-color:var(--wash);background-image:none;--tool-content-width:52rem;--tool-gutter:14px}
+ body.compact-view :is(.view-switch,#army-creation-overview,#compact-roll-history){width:min(var(--tool-content-width),calc(100% - 2 * var(--tool-gutter)));margin-inline:auto}
  body.compact-view header{padding:1rem 0;background-image:none;min-height:0}
  body.compact-view h1{font-size:clamp(1.5rem,4vw,2rem);margin:.25rem 0}
  body.compact-view .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+ /* The shared career shell explicitly places this in column two in Full View. */
+ body.compact-view #army-career-rail{grid-area:2/1}
  body.compact-view #workspace,body.compact-view #sheet{position:static;min-height:0;padding:clamp(.8rem,3vw,1.5rem);box-shadow:none;border-radius:6px}
  body.compact-view #opening-portrait,body.compact-view #workspace #step-title::before,body.compact-view #sheet h2::before{display:none}
  body.compact-view #sheet>.eyebrow{text-align:left;font-size:.85rem}
