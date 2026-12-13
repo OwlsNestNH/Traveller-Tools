@@ -8,7 +8,7 @@ const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const browser = await chromium.launch({headless:true, ...(process.env.HOME_BROWSER_CHANNEL ? {channel:process.env.HOME_BROWSER_CHANNEL} : {})});
 try {
  const page = await browser.newPage();
- // The homepage is static. Serve only its own files and stub remote badges, so tests never increment production counters.
+ // Serve repository files over synthetic HTTPS for the generator's secure-context APIs; never increment production counters.
  await page.context().route('**/*', async route => {
   const url = new URL(route.request().url());
   if (url.hostname === 'homepage.test') {
@@ -22,7 +22,7 @@ try {
  const errors=[]; page.on('pageerror',e=>errors.push(e.message));
  for (const width of [2560,2048,1920,1831,1440,1024,768,600,390,320]) {
   await page.setViewportSize({width,height:1000});
-  await page.goto('http://homepage.test/');
+  await page.goto('https://homepage.test/');
   await page.locator('.tool-visits img').first().waitFor();
   const character=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Character Generator - Beta',exact:true})});
   assert.deepEqual(await character.locator('a').evaluateAll(links=>links.map(a=>[a.textContent.trim(),a.getAttribute('href')])),[
@@ -115,7 +115,7 @@ try {
   const [compact]=await Promise.all([page.waitForEvent('popup'),compactLink.click()]);
   compact.on('pageerror',e=>errors.push(e.message));
   await compact.waitForLoadState('domcontentloaded');
-  assert.equal(compact.url(),'http://homepage.test/tools/character-generator/compact.html');
+  assert.equal(compact.url(),'https://homepage.test/tools/character-generator/compact.html');
   assert.match(await compact.title(),/^Compact View · Traveller Character Generator/);
   await compact.getByRole('link',{name:'Open Full View',exact:true}).waitFor({state:'visible'});
   await compact.close();
