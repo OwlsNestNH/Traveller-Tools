@@ -464,8 +464,3 @@ body[data-stage="background"] #message{max-width:var(--tool-content-width);margi
 /* Isolated completion preview: preserve the existing theme and aligned controls. */
 .completion-fields{align-items:start}.completion-fields input,.completion-fields select{min-height:46px;width:100%;box-sizing:border-box}.completion-fields [hidden],#group-skill-editor[hidden]{display:none!important}#completion-dialog .actions{display:flex;gap:12px}#completion-dialog .actions>button{flex:1;min-height:46px} .completion-information{margin-top:20px} @media(max-width:540px){.completion-fields{grid-template-columns:1fr}#completion-dialog .actions{flex-wrap:wrap}#completion-dialog .actions>button{min-width:120px}}
 .completion-fields input,.completion-fields select{height:54px}
-
-/* Navigation between the two Character Generator pages. */
-.view-switch{width:min(1440px,calc(100% - 28px));margin:0 auto 1rem}
-.view-switch a:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
-@media print{.view-switch{display:none!important}}
