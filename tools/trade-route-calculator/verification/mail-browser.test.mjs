@@ -563,7 +563,7 @@ try {
     assert.equal(await modal(page).locator('[name="days"], [name="diceSequence"]').count(), 0);
     const preview = await page.locator('#mail-dm-preview').textContent();
     await fill(page, 'skill', 2);
-    assert.notEqual(await page.locator('#mail-dm-preview').textContent(), preview);
+    assert.equal(await page.locator('#mail-dm-preview').textContent(), preview, 'Freight-search inputs must not change the mail estimate');
     const manualSummary = modal(page).getByText('Manual mail rolls (optional)', {exact:true});
     await manualSummary.focus();
     await manualSummary.press('Enter');
