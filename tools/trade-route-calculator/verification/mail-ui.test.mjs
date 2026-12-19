@@ -122,7 +122,7 @@ test('mail form separates automatic DMs from bounded manual availability and con
  const h=harness();h.api.contractSearch(true);const form=h.dom.ids.get('modal-body').innerHTML;
  for(const text of ['Manual mail rolls (optional)','Mail availability · 2D total','Mail containers · 1D roll','container die is used only when mail is available'])assert.ok(form.includes(text));assert.equal(h.dom.fields().has('days'),false);assert.equal(h.dom.fields().has('diceSequence'),false);
  assert.equal(h.dom.fields().get('mailAvailability').attributes.min,'2');assert.equal(h.dom.fields().get('mailAvailability').attributes.max,'12');assert.equal(h.dom.fields().get('mailContainers').attributes.min,'1');assert.equal(h.dom.fields().get('mailContainers').attributes.max,'6');
- const initial=h.dom.ids.get('mail-dm-preview').textContent;assert.match(initial,/Automatic freight traffic DM/);assert.match(initial,/mail freight-band DM/);h.fill({dice:12,skill:2,characteristic:1});h.api.updateMailEstimate();assert.notEqual(h.dom.ids.get('mail-dm-preview').textContent,initial);h.fill({dice:13});h.api.updateMailEstimate();assert.match(h.dom.ids.get('mail-dm-preview').textContent,/Enter valid search dice/);
+ const initial=h.dom.ids.get('mail-dm-preview').textContent;assert.match(initial,/Automatic freight traffic DM/);assert.match(initial,/mail freight-band DM/);h.fill({dice:12,skill:2,characteristic:1});h.api.updateMailEstimate();assert.equal(h.dom.ids.get('mail-dm-preview').textContent,initial,'Search Effect does not change the mail estimate');h.fill({dice:13});h.api.updateMailEstimate();assert.match(h.dom.ids.get('mail-dm-preview').textContent,/Enter valid search dice/);
 });
 test('audit exposes every traffic/mail DM, manual rolls, fixed terms and rule interpretations',async()=>{
  const h=harness();await h.check();const card=html(h);
@@ -285,7 +285,7 @@ test('card Audit is read-only and preserves every recorded input and modifier af
  const original=h.dom.ids.get('modal-body').innerHTML,facts=auditValues(original);
  for(const label of ['Search 2D','Search skill DM','Search characteristic DM','Search target','Origin world DM','Destination world DM','Distance DM','Search Effect','Combined freight traffic DM','Population DM','Starport DM','Technology DM','Travel-zone DM','Direct distance','Freight-band DM','Armed ship DM','Low technology DM','Naval / Scout rank DM','Social Standing DM','Final availability result','Required result'])assert.ok(label in facts,label);
  for(const heading of ['Origin at this check','Destination at this check','Origin world modifiers','Destination world modifiers'])assert.ok(original.includes(heading),heading);
- assert.equal(facts['Search skill DM'],'+2');assert.equal(facts['Search characteristic DM'],'-1');assert.equal(facts['Distance DM'],'+0');assert.equal(facts['Low technology DM'],'+0');assert.equal(facts['Travel-zone DM'],'+0');assert.equal(facts['Search Effect'],'+1');
+ assert.equal(facts['Search skill DM'],'+2');assert.equal(facts['Search characteristic DM'],'-1');assert.equal(facts['Distance DM'],'+0');assert.equal(facts['Low technology DM'],'+0');assert.equal(facts['Travel-zone DM'],'+0');assert.equal(facts['Search Effect'],'Not applied to mail');
  assert.equal((original.match(/<dt>Population DM<\/dt>/g)||[]).length,2);assert.equal((original.match(/<dt>Travel-zone DM<\/dt>/g)||[]).length,2);
  h.api.closeModal();h.api.state.ship.armed=false;h.api.state.trader.rank=0;h.api.state.trader.soc=-2;h.api.state.trader.characteristic=5;
  h.api.state.worlds[origin.id].uwp='X000000-0';h.api.state.worlds[origin.id].name='Edited origin';h.api.state.worlds[destination.id].zone='Red';h.api.render();
@@ -298,7 +298,8 @@ test('Audit includes explicit zeroes for every mail DM and both neutral endpoint
  const saved=campaign();saved.ship.armed=false;saved.trader.rank=0;saved.trader.soc=0;for(const w of Object.values(saved.worlds))w.uwp='C000500-8';
  const h=harness(saved);await h.check();assert.match(expandedCardRoll(h),/12 \+ 0 DM = 12 \(12\+ required\)/);
  h.api.actions['mail-audit']();const body=h.dom.ids.get('modal-body').innerHTML,facts=auditValues(body);
- for(const label of ['Search skill DM','Search characteristic DM','Origin world DM','Destination world DM','Distance DM','Search Effect','Combined freight traffic DM','Freight-band DM','Armed ship DM','Low technology DM','Naval / Scout rank DM','Social Standing DM'])assert.equal(facts[label],'+0',label);
+ for(const label of ['Search skill DM','Search characteristic DM','Origin world DM','Destination world DM','Distance DM','Combined freight traffic DM','Freight-band DM','Armed ship DM','Low technology DM','Naval / Scout rank DM','Social Standing DM'])assert.equal(facts[label],'+0',label);
+ assert.equal(facts['Search Effect'],'Not applied to mail');
  for(const label of ['Population DM','Starport DM','Technology DM','Travel-zone DM'])assert.equal((body.match(new RegExp('<dt>'+label+'</dt><dd>\\+0</dd>','g'))||[]).length,2,label);
 });
 
@@ -339,7 +340,7 @@ test('Audit displays distinct origin and destination source values and component
  same(section('Destination at this check'),{World:'Destination',Population:'1',Starport:'E','Tech Level':'6','Travel zone':'Red'});
  same(section('Origin world modifiers'),{'Population DM':'+4','Starport DM':'+2','Technology DM':'+2','Travel-zone DM':'-2'});
  same(section('Destination world modifiers'),{'Population DM':'-4','Starport DM':'-1','Technology DM':'-1','Travel-zone DM':'-6'});
- const facts=auditValues(body);assert.equal(facts['Origin world DM'],'+6');assert.equal(facts['Destination world DM'],'-12');assert.equal(facts['Search Effect'],'+3');assert.equal(facts['Combined freight traffic DM'],'-3');
+ const facts=auditValues(body);assert.equal(facts['Origin world DM'],'+6');assert.equal(facts['Destination world DM'],'-12');assert.equal(facts['Search Effect'],'Not applied to mail');assert.equal(facts['Combined freight traffic DM'],'-6');
 });
 
 async function acceptMail(h,values={}){await h.check(values);const offerId=h.api.drafts.find(c=>c.kind==='mail').offerId;h.api.accept(offerId);await h.submit();assert.equal(h.dom.ids.get('modal-error').textContent,'');return h.api.state.contracts.find(c=>c.offerId===offerId).id;}

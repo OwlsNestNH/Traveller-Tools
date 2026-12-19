@@ -95,12 +95,13 @@ export function freightDM(origin,destination,distance,effect,data){
 }
 export function freightOffers(origin,dest,distance,effect,data,rng=die){const dm=freightDM(origin,dest,distance,effect,data),rate=data.freight.paymentCreditsPerTonByParsecs[distance];if(!rate)throw Error('Freight over the table range requires a manual contract.');const offers=[];for(const[type,t]of Object.entries(data.freight.lotTypes)){const r=roll(2,rng),result=Math.max(1,Math.min(20,r.total+dm.total+t.trafficDM)),countDice=data.freight.trafficTable[result-1].numberOfLotDice,count=countDice?roll(countDice,rng):{dice:[],total:0};for(let i=0;i<count.total;i++){const size=roll(1,rng);offers.push({kind:'freight',type,quantity:String(size.total*t.multiplier),payment:String(size.total*t.multiplier*rate),audit:{dm,traffic:r,typeDM:t.trafficDM,result,count,size,distance,sourcePages:[239,240,241]}});}}return offers;}
 export function mailModifiers(origin,dest,distance,effect,ship,crew,data){
- const dm=freightDM(origin,dest,distance,effect,data),band=data.mail.freightDMBands.find(r=>matches(dm.total,r));
+ // INT-004 rev 2: mail bands use only the route/world input, not the separate lot-search check.
+ const dm=freightDM(origin,dest,distance,0,data),band=data.mail.freightDMBands.find(r=>matches(dm.total,r));
  if(!band)throw Error('Mail needs a valid freight traffic DM.');
  const modifiers={freight:band.dm,armed:ship.armed?2:0,lowTech:origin.uwp.techLevel<=5?-4:0,rank:Number(crew.rank||0),soc:Number(crew.soc||0)};
  if(!Object.values(modifiers).every(Number.isInteger))throw Error('Mail DMs must be whole numbers.');
  const inputs=ctx=>({name:ctx.world?.name??null,population:ctx.uwp.population,starport:ctx.uwp.starport,techLevel:ctx.uwp.techLevel,zone:ctx.zone});
- return {dm,modifiers,modifierTotal:Object.values(modifiers).reduce((a,b)=>a+b,0),worldInputs:{origin:inputs(origin),destination:inputs(dest)},distance,sourcePage:241};
+ return {dm,trafficBasis:'route-only',modifiers,modifierTotal:Object.values(modifiers).reduce((a,b)=>a+b,0),worldInputs:{origin:inputs(origin),destination:inputs(dest)},distance,sourcePage:241};
 }
 function optionalMailRoll(value,min,max,label){
  if(value==null||value==='')return null;

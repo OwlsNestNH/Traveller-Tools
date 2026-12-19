@@ -28,8 +28,9 @@ function consignment(count=2,extra={}){
 const ownedLot={id:'owned',commodity:'11',description:'Owned goods',quantity:'7',basis:'60000',goodsValue:'60000'};
 
 test('mail freight traffic bands include both sides of every RAW boundary',()=>{
- for(const [traffic,expected]of [[-30,-2],[-11,-2],[-10,-2],[-9,-1],[-5,-1],[-4,0],[0,0],[4,0],[5,1],[9,1],[10,2],[11,2],[30,2]]){
-  const m=offer({availabilityTotal:12,containerRoll:3},noRoll,{effect:traffic});
+ for(const [traffic,expected]of [[-30,-2],[-11,-2],[-10,-2],[-9,-1],[-5,-1],[-4,0],[0,0],[4,0],[5,1],[9,1],[10,2],[11,2],[16,2]]){
+  const busy=context('A788800-9');
+  const m=offer({availabilityTotal:12,containerRoll:3},noRoll,{origin:busy,destination:busy,distance:17-traffic,effect:42});
   assert.equal(m.audit.dm.total,traffic,'Freight traffic '+traffic);
   assert.equal(m.audit.modifiers.freight,expected,'Mail DM at traffic '+traffic);
   assert.equal(m.audit.total,12+expected);
@@ -46,7 +47,8 @@ test('freight audit records both endpoint components without changing existing t
  });
  assert.deepEqual({origin:dm.origin,destination:dm.destination,distance:dm.distance,effect:dm.effect,total:dm.total},{origin:6,destination:-12,distance:-2,effect:3,total:-5});
  const m=offer({availabilityTotal:8,containerRoll:4},noRoll,{origin,destination,distance:3,effect:3,ship:{armed:true},crew:{rank:2,soc:1}});
- assert.deepEqual(m.audit.dm,dm);
+ assert.deepEqual(m.audit.dm,{...dm,effect:0,total:-8});
+ assert.equal(m.audit.trafficBasis,'route-only');
  assert.deepEqual(m.audit.modifiers,{freight:-1,armed:2,lowTech:0,rank:2,soc:1});
  assert.equal(m.audit.modifierTotal,4);assert.equal(m.audit.total,12);
  assert.equal(m.quantity,'20');assert.equal(m.payment,'100000');assert.equal(m.audit.sourcePage,241);
@@ -140,7 +142,7 @@ test('mail uses armed +2, highest-rank input, signed SOC DM and origin-only low-
 
 test('mail preview is deterministic and unknown endpoint data fails before rolling',()=>{
  const before=structuredClone(neutral),a=R.mailModifiers(neutral,neutral,2,1,{armed:true},{rank:2,soc:1},core);
- assert.equal(a.dm.distance,-1);assert.equal(a.dm.effect,1);assert.equal(a.dm.total,0);
+ assert.equal(a.dm.distance,-1);assert.equal(a.dm.effect,0);assert.equal(a.dm.total,-1);
  assert.equal(a.modifierTotal,5);assert.equal(a.distance,2);assert.equal(a.sourcePage,241);
  assert.equal('dice'in a,false);assert.deepEqual(neutral,before);
  for(const uwp of ['?000500-8','C000?00-8','C000500-?']){
@@ -244,4 +246,13 @@ test('new mail audits snapshot endpoint inputs without later world edits changin
  origin.world.name='Renamed';origin.uwp.population=0;origin.uwp.techLevel=1;origin.zone='Safe';destination.uwp.starport='A';
  assert.deepEqual(m.audit.worldInputs,expected);
  assert.deepEqual(JSON.parse(JSON.stringify(m)).audit.worldInputs,expected);
+});
+
+test('mail traffic excludes freight-search Effect while freight retains it',()=>{
+ const raw=R.freightDM(neutral,neutral,1,10,core);
+ const mail=offer({availabilityTotal:10,containerRoll:1},noRoll,{effect:10});
+ assert.equal(raw.total,10);
+ assert.equal(mail.audit.dm.total,0);
+ assert.equal(mail.audit.modifiers.freight,0);
+ assert.equal(mail.available,false);
 });
