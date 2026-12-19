@@ -10,7 +10,7 @@ export function recordedOperatingResult(ledger){
    else {try{const value=String(entry.audit.adjusted);if(!/^-?\d+$/.test(value))throw Error('Incomplete sale profit');tradeProfit+=BigInt(value);}catch{complete=false;}}
   }else if(['Freight delivery','Mail delivery'].includes(entry.type))freightMailIncome+=credit(entry.amount);
   else if(entry.type==='Passenger delivery')passengerIncome+=credit(entry.amount);
-  else if(entry.type.startsWith('Ship expense')||entry.type==='Manual expense')expenses-=credit(entry.amount);
+  else if(entry.type.startsWith('Ship expense')||entry.type==='Manual expense'||entry.type==='Crew benefit returned')expenses-=credit(entry.amount);
  }
  const income=freightMailIncome+passengerIncome;
  return {complete,tradeProfit:String(tradeProfit),freightMailIncome:String(freightMailIncome),passengerIncome:String(passengerIncome),income:String(income),expenses:String(expenses),result:complete?String(tradeProfit+income-expenses):null};

@@ -1,5 +1,6 @@
 // Deterministic Chromium checks against synthetic local campaigns only.
 import assert from 'node:assert/strict';
+import {verifyCrewBenefits} from './crew-benefits-browser.mjs';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -93,6 +94,7 @@ try{
    await page.locator('#tabs [data-arg="Overview"]').click();await openExpense('Monthly maintenance');await page.locator('#expense-form [name="payments"]').fill('3');await click('expense-pay');await page.locator('.expense-receipt').waitFor();
    const maintenance=await read();assert.equal(maintenance.bank,'759432');assert.equal(maintenance.ship.maintenance.nextDueDate,'099-1105');assert.equal(maintenance.ship.maintenance.paidSinceTracking,'6000');assert.deepEqual(maintenance.ship.mortgage,s.ship.mortgage);
    await click('expense-back');await page.getByRole('button',{name:'Mortgage ›',exact:true}).click();
+   if(width===1440||width===390){await verifyCrewBenefits(page,{click,openExpense,read});await openExpense('Mortgage');}
    const beforeOwnership=await raw(),other=await context.newPage();await other.goto(base);await other.getByText('Read-only: campaign open in another tab.',{exact:true}).waitFor();await other.locator('#takeover').click();await page.getByText('Read-only: editing transferred to another tab.',{exact:true}).waitFor();
    assert.equal(await button('expense-pay').isDisabled(),true);assert.equal(await raw(),beforeOwnership);await other.close();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'No horizontal page overflow');assert.deepEqual(errors,[]);results.push(width);

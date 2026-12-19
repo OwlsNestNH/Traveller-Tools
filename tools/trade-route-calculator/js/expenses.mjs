@@ -6,6 +6,8 @@ import * as A from './amounts.mjs';
 import {scheduledPaymentCash} from './scheduled-payment-rounding.mjs?v=lss-whole-days-20261108-1';
 import {monthlyRates,serviceRate,serviceLabel,personMonthlyRate,personRate} from './accommodation.mjs?v=lss-whole-days-20261108-1';
 
+import {crewPayroll} from './crew-benefits.mjs?v=lss-whole-days-20261108-1';
+
 export const berthMultipliers={A:1000,B:500,C:100,D:10,E:0,X:0};
 export function starport(world){return (world.overrideUWP||world.uwp).slice(0,1).toUpperCase();}
 export function berthRate(world){
@@ -64,7 +66,7 @@ export function expenseQuote(world,input){
   return {kind,label:'Mortgage payment',...cash,details,reference:MORTGAGE_REFERENCE+' The selected installment total is rounded up once to the chosen Credit step for the cash debit. Any extra is recorded as incidental costs; the scheduled amount and mortgage total paid remain exact.',notes,worldId:world.id,worldName:world.name,fixedAmount:true,mortgage:q};
  }
 
- let amount,details,reference,unrounded;
+ let amount,details,reference,unrounded,benefit;
  if(kind==='berthing'){
   const rate=berthRate(world),weeks=count(input.weeks,'Weeks');amount=String(BigInt(rate.weekly)*BigInt(weeks));
   details=[['Starport class',port],['Saved 1D roll',rate.die??'No roll required'],['Multiplier · Cr',String(rate.multiplier)],['Weekly berthing · Cr',rate.weekly],['Weeks paid',String(weeks)]];
@@ -106,8 +108,16 @@ export function expenseQuote(world,input){
   reference='Campaign rule agreed 2026-10-04: installed middle and high cabins cost Cr1,000/month each, including empty cabins. Middle-service people cost Cr1,000/month. Campaign change: High-passenger life support is raised from the Core Rulebook’s Cr1,000 to Cr3,000 per person per month. This includes crew receiving high service and upgraded middle-cabin occupants. Low-service cabin Cr100 and low-service person Cr1,000 are retained campaign settings, not RAW low-berth costs. A week is one quarter of a month. Cabin custom rates are per cabin; person service is charged separately. Historical payments are unchanged.';
   if((input.rooms?.luxury??0)+(input.passengers?.luxury??0)+(input.crew?.luxury??0)>0)reference+=' Luxury follows the same campaign convention: Cr1,000/cabin and Cr5,000/person per 28 days, separate charges.';
  }else if(kind==='lifeSupport'||kind==='salary'){
-  const monthly=A.credit(input.monthly),months=count(input.months,'Months');if(monthly<=0n)throw Error('Enter a positive monthly cost.');
-  amount=String(monthly*BigInt(months));details=[['Entered monthly cost · Cr',String(monthly)],['Months paid',String(months)]];
+  const months=count(input.months,'Months');
+  const payroll=crewPayroll(input.recurringShip,kind==='salary'?input:{...input,benefitEnabled:false},months);
+  const {monthly,salary}=payroll;benefit=payroll.benefit;
+  amount=String(salary);details=[['Entered monthly cost · Cr',String(monthly)],['Months paid',String(months)]];
+  if(benefit){
+   const base=up(salary,input.creditStep||1);
+   details.push(['Crew salaries charged · Cr',String(base)],['Mustering-out benefit rate',benefit.percent+'%'],['Benefit fund contribution · Cr',benefit.total],...benefit.allocations.map(row=>['Benefit · '+row.name,row.amount]));
+   reference='Optional campaign rule: the ship contributes on top of salaries. The contribution is rounded up to a whole Credit, then split in proportion to named crew salaries. The existing salary rounding applies only to salary.';
+   return {kind,label:'Crew salaries',amount:String(base+A.credit(benefit.total)),details,reference,notes,roundingStep:input.creditStep||1,worldId:world.id,worldName:world.name,benefit:{...benefit,monthly:String(monthly),salaryAmount:String(base)}};
+  }
   reference='Traveller Core Rulebook Update 2022, pp. 153–154 (running costs). This amount is entered by the user; months are manually selected billing periods.';
  }else throw Error('Choose an expense type.');
  const label={berthing:'Berthing',fuel:'Fuel',lifeSupport:'Life support',salary:'Crew salaries',staterooms:'Stateroom expenses',passengerSupport:'Passenger & crew life support'}[kind];
