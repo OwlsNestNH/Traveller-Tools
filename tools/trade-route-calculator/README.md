@@ -236,7 +236,7 @@ Run `node --test verification/map-territory.test.mjs` for actual hex-edge geomet
 
 ## Mail check
 
-In **Contracts → Freight & mail**, **Check for mail** checks independently without generating freight lots. Choose a destination and review the search roll/skills; freight traffic DM and the mail freight-band DM are calculated automatically. The card shows availability, the rolled container count, tons, delivery payment and whether the entire consignment fits in the remaining hold. **How was this calculated?** expands the search dice, endpoint population/port/TL/zone modifiers, distance, search Effect, mail-band, armed-ship, origin low-tech, highest Naval/Scout rank and highest SOC DMs. Existing Settings supply the armed/rank/SOC values; the card provides a shortcut to edit them.
+In **Contracts → Freight & mail**, **Check for mail** checks independently without generating freight lots. Choose a destination and review the search roll/skills; freight traffic DM and the mail freight-band DM are calculated automatically. The card shows availability, the rolled container count, tons, delivery payment and whether the entire consignment fits in the remaining hold. **How was this calculated?** expands the search dice, endpoint population/port/TL/zone modifiers, distance, recorded search inputs, mail-band, armed-ship, origin low-tech, highest Naval/Scout rank and highest SOC DMs. Existing Settings supply the armed/rank/SOC values; the card provides a shortcut to edit them.
 
 Leave the separate **Mail availability · 2D total** and **Mail containers · 1D roll** fields blank for automatic rolls, or enter physical/manual dice. The container die is only used after a successful availability check. **Find contracts** still generates freight and mail together, with the same separate optional mail inputs; its existing sequence override remains supported. A separate mail total replaces that roll without consuming sequence dice.
 
@@ -835,9 +835,7 @@ there is no new logging server, persistent log storage or automatic transmission
 The freight/mail source review found the existing Core Update 2022 calculations
 consistent with pp.239–241. Freight audits distinguish the modified score from
 the bounded traffic-table lookup. Mail converts the shared freight **DM**, not
-its 2D result. Existing INT-004 includes search Effect and excludes lot-class
-modifiers; INT-002 applies the low-TL penalty at the origin. These remain labelled
-campaign interpretations where the published wording is ambiguous.
+its 2D result. INT-004 revision 2 uses origin, destination and distance only for new mail checks; freight-search Effect and lot-class modifiers still apply to freight. Existing mail receipts retain their original math. INT-002 applies the low-TL penalty at the origin. These remain campaign interpretations where the wording is ambiguous.
 
 Find passengers and passenger capacity now share the freight/mail action toolbar.
 Selecting **Passengers** in Manual contract opens referee-entered class, count,

@@ -563,7 +563,7 @@ try {
     assert.equal(await modal(page).locator('[name="days"], [name="diceSequence"]').count(), 0);
     const preview = await page.locator('#mail-dm-preview').textContent();
     await fill(page, 'skill', 2);
-    assert.notEqual(await page.locator('#mail-dm-preview').textContent(), preview);
+    assert.equal(await page.locator('#mail-dm-preview').textContent(), preview, 'Freight-search inputs must not change the mail estimate');
     const manualSummary = modal(page).getByText('Manual mail rolls (optional)', {exact:true});
     await manualSummary.focus();
     await manualSummary.press('Enter');
@@ -621,7 +621,8 @@ try {
     const originalAuditText = await openMailAudit(page);
     for (const label of ['Recorded search inputs','Origin at this check','Destination at this check','Origin world modifiers','Destination world modifiers','Population DM','Starport DM','Technology DM','Travel-zone DM','Origin world DM','Destination world DM','Distance DM','Search Effect','Combined freight traffic DM','Freight-band DM','Armed ship DM','Low technology DM','Naval / Scout rank DM','Social Standing DM']) assert.ok(originalAuditText.includes(label), label);
     const auditFacts = await modal(page).locator('.mail-audit dt').evaluateAll(labels => labels.map(label => [label.textContent, label.nextElementSibling.textContent]));
-    for (const label of ['Distance DM','Search Effect','Low technology DM','Search skill DM','Search characteristic DM']) assert.ok(auditFacts.some(([key,value]) => key === label && value === '+0'), label+' records zero');
+    for (const label of ['Distance DM','Low technology DM','Search skill DM','Search characteristic DM']) assert.ok(auditFacts.some(([key,value]) => key === label && value === '+0'), label+' records zero');
+    assert.ok(auditFacts.some(([label,value]) => label === 'Search Effect' && value === 'Not applied to mail'), 'Mail audit explicitly excludes the search Effect');
     assert.equal(auditFacts.filter(([label,value]) => label === 'Travel-zone DM' && value === '+0').length, 2, 'Both endpoint zero zone DMs are visible');
     await screenshot(page, result, 'mail-desktop-audit.png');
     await closeAudit(page);

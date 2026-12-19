@@ -1438,8 +1438,7 @@ payments and late penalty match the verified source. No arithmetic correction
 was warranted. Mail's traffic bands, threshold, container count, capacity and
 payment also match. The source does not explicitly resolve the lot class feeding
 mail, inclusion of search Effect or the endpoint for its low-TL modifier. Existing
-INT-004 (shared endpoint/distance/Effect DM, excluding lot class) and INT-002
-(origin TL) remain unchanged. Negative Effect remains signed. Freight beyond
+INT-004 revision 2 now uses endpoint and distance DMs only for new mail checks; existing audits are unchanged. INT-002 (origin TL) remains unchanged. Signed search Effect still applies to freight lots. Freight beyond
 six parsecs still requires manual terms. Audit labels expose the raw modified
 freight score and clearly distinguish the shared DM converted for mail.
 
