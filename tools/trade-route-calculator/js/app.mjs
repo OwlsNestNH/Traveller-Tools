@@ -33,7 +33,8 @@ import {configureMaintenance,maintenanceStatus} from './maintenance.mjs?v=lss-wh
 import {createServicePanels} from './service-panels.mjs?v=lss-whole-days-20261108-1';
 import {cargoHoldPanel,purchaseFacts} from './cargo-hold.mjs?v=lss-whole-days-20261108-1';
 import {cargoManagementPanel} from './cargo-management.mjs?v=lss-whole-days-20261108-1';
-import {createExpensePanels} from './expense-panels.mjs?v=lss-whole-days-20261108-1';
+import {createExpensePanels,crewBenefitFields} from './expense-panels.mjs?v=lss-whole-days-20261108-1';
+import {activeCrew,crewFund} from './crew-benefits.mjs?v=lss-whole-days-20261108-1';
 import {currentJumpAttempt} from './jump-attempts.mjs';
 import {mountSettingsLayout,syncSettingsControls,stepSetting} from './settings-layout.mjs?v=lss-whole-days-20261108-1';
 import {configureFuel,fuelCapacities,bladderSpace,validateFuel,jumpFuel} from './fuel.mjs?v=lss-whole-days-20261108-1';
@@ -104,7 +105,7 @@ const passengers=createPassengerUI({getState:()=>state,getCore:()=>core,getWorld
 const stockServices=createServicePanels({document,redesignedSupport:true,getState:()=>state,isEditable:()=>!!store?.editable&&!campaignReloadRequired,commit:act,render,showOverview:showOverviewPanels,message,onTerminalFailure:(error,guidance)=>{requireCampaignReload(error,guidance,'service-save');message(guidance,true);},nextJumpFuel:s=>{const to=s.worlds[s.route[s.routeIndex+1]];if(!to)return null;const q=jumpFuel(s.ship,M.distance(s.worlds[s.actual],to));return q?Math.max(0,q.tons-q.before):null;}});
 const expenseRouteKey='traveller-expense-receipt-route';
 function rememberExpenseRoute(route){try{if(route?.receiptId)sessionStorage.setItem(expenseRouteKey,JSON.stringify(route));else sessionStorage.removeItem(expenseRouteKey);}catch{/* View preference is optional; the ledger remains authoritative. */}}
-const expenseServices=createExpensePanels({document,getState:()=>state,isEditable:()=>!!store?.editable&&!campaignReloadRequired,commit:act,render,showOverview:showOverviewPanels,message,onDiagnostic:error=>recordSaveDebugError(error,'expense-save'),onTerminalFailure:(error,guidance,report)=>{requireCampaignReload(error,guidance,'expense-save');if(report())message(guidance,true);},onComplete:syncMailCheck,canRetry:campaign=>JSON.stringify(store.read())===JSON.stringify(campaign),captureContext:()=>{const owner={tab,view,modal:activeModal,generation:modalGeneration,mapExpanded,cargoHoldOpen};return ()=>tab===owner.tab&&view===owner.view&&activeModal===owner.modal&&modalGeneration===owner.generation&&mapExpanded===owner.mapExpanded&&cargoHoldOpen===owner.cargoHoldOpen;},openService:kind=>kind==='fuel'?refuelShortcut():refillSupport(),showSettings:kind=>{services.close({render:false});tab='Settings';settingsOpenGroups.set(kind,true);render();document.querySelector('[data-settings-group="'+kind+'"]')?.scrollIntoView({block:'start'});},onNavigate:rememberExpenseRoute});
+const expenseServices=createExpensePanels({document,getState:()=>state,isEditable:()=>!!store?.editable&&!campaignReloadRequired,commit:act,render,showOverview:showOverviewPanels,message,manageCrew,onDiagnostic:error=>recordSaveDebugError(error,'expense-save'),onTerminalFailure:(error,guidance,report)=>{requireCampaignReload(error,guidance,'expense-save');if(report())message(guidance,true);},onComplete:syncMailCheck,canRetry:campaign=>JSON.stringify(store.read())===JSON.stringify(campaign),captureContext:()=>{const owner={tab,view,modal:activeModal,generation:modalGeneration,mapExpanded,cargoHoldOpen};return ()=>tab===owner.tab&&view===owner.view&&activeModal===owner.modal&&modalGeneration===owner.generation&&mapExpanded===owner.mapExpanded&&cargoHoldOpen===owner.cargoHoldOpen;},openService:kind=>kind==='fuel'?refuelShortcut():refillSupport(),showSettings:kind=>{services.close({render:false});tab='Settings';settingsOpenGroups.set(kind,true);render();document.querySelector('[data-settings-group="'+kind+'"]')?.scrollIntoView({block:'start'});},onNavigate:rememberExpenseRoute});
 // Switching a service has the same semantics as Back: discard only its local
 // unfinished draft. Recorded payments live in the campaign ledger, not the view.
 const services={
@@ -121,6 +122,20 @@ const services={
  syncControls(){stockServices.syncControls();expenseServices.syncControls();},
  async action(name,arg,token){if(name?.startsWith('expense-'))return expenseServices.action(name,arg);return stockServices.action(name,arg,token);}
 };
+function manageCrew(mode,id){
+ const member=crewFund(state.ship).members.find(row=>row.id===id&&row.status==='aboard');
+ if(mode!=='add'&&!member)throw Error('That crew member is no longer aboard.');
+ const departure=mode==='left'||mode==='died',name=member?.name??'';
+ const title=departure?'Record crew '+(mode==='died'?'death':'departure'):mode==='add'?'Add crew member':'Edit crew member';
+ const body=departure
+  ?auditFacts([['Crew member',name],['Reserved benefit',money(member.balance)],['Settlement',mode==='died'?'Return to the ship bank':'Pay out from the benefit fund']])+'<p class="help">'+(mode==='died'?'The reserved amount is credited back to the ship bank.':'The benefit was already set aside, so the ship bank is not charged again.')+' This does not change the separate life-support headcount.</p>'
+  :field('crewName','Crew member',name,'text','required maxlength="100"')+field('crewMonthly','Salary · Cr per 4 weeks',member?.monthly??'0','number','required min="0" step="1"');
+ return modal(title,body,async(f,current)=>{
+  expenseServices.close({render:false});
+  await act(title,s=>departure?S.settleCrewBenefit(s,{id,outcome:mode}):S.saveCrewMember(s,{id,name:f.get('crewName'),monthly:f.get('crewMonthly')}));
+  if(current())expenseServices.open('salary',{fresh:true});
+ },departure?'Confirm '+(mode==='died'?'death':'departure'):'Save crew member',true,{awaitSave:true,saveName:'Crew benefit roster',saveContext:'crew-benefit-save'});
+}
 function restoreExpenseReceipt(){try{const route=JSON.parse(sessionStorage.getItem(expenseRouteKey)||'null');if(route?.receiptId&&state.ledger.some(entry=>entry.id===route.receiptId&&entry.expense?.kind===route.kind))services.open(route.kind,{receiptId:route.receiptId});else rememberExpenseRoute(null);}catch{rememberExpenseRoute(null);}}
 const debugLog=createDebugLog(),debugErrors=debugLog.entries;
 const DEV_CHANGES=[
@@ -4099,7 +4114,7 @@ function accountsDraftAvailable(owner){return !!owner&&owner.kind==='bundle-prev
 function expenseInput(owner=accountsWriteOperation){
  if(!owner||!accountsWriteOwnerCurrent(owner)||accountsBusy()&&arguments.length===0)return [];
  const f=new FormData(owner.form);assertAccountsCurrent(owner);
- return E.payableExpenses(expenseKinds.filter(kind=>f.has('include-'+kind)).map(kind=>({kind,fuelShip:state.ship,recurringShip:state.ship,mortgagePayments:f.get('mortgagePayments'),maintenancePayments:f.get('maintenancePayments'),creditStep:creditStep(state),weeks:f.get('weeks'),tons:f.get('fuelTons'),fuelType:f.get('fuelType'),monthly:f.get(kind),months:f.get(kind+'Months'),notes:f.get('expenseNotes'),otherSupplier:f.has('otherSupplier'),staterooms:roomTotal(state.ship),rooms:roomCounts(state.ship),roomService:state.ship.accommodation?.roomService,period:f.get(kind+'Period'),units:f.get(kind+'Units'),passengers:occupants(passengerShip(state)).passengers,crew:occupants(passengerShip(state)).crew,bookedLowBerths:passengerTotals(state).low})));
+ return E.payableExpenses(expenseKinds.filter(kind=>f.has('include-'+kind)).map(kind=>({kind,fuelShip:state.ship,recurringShip:state.ship,mortgagePayments:f.get('mortgagePayments'),maintenancePayments:f.get('maintenancePayments'),creditStep:creditStep(state),weeks:f.get('weeks'),tons:f.get('fuelTons'),fuelType:f.get('fuelType'),monthly:f.get(kind),months:f.get(kind+'Months'),benefitEnabled:kind==='salary'&&f.has('benefitEnabled'),benefitPercent:f.get('benefitPercent'),notes:f.get('expenseNotes'),otherSupplier:f.has('otherSupplier'),staterooms:roomTotal(state.ship),rooms:roomCounts(state.ship),roomService:state.ship.accommodation?.roomService,period:f.get(kind+'Period'),units:f.get(kind+'Units'),passengers:occupants(passengerShip(state)).passengers,crew:occupants(passengerShip(state)).crew,bookedLowBerths:passengerTotals(state).low})));
 }
 function coveredPaymentsMarkup(expense){
  const q=expense.mortgage||expense.maintenance;if(!q)return '';
@@ -4124,7 +4139,7 @@ async function renderCoveredPayments(details){
 function expenseSummary(q){const reference={berthing:'berthing',fuel:'refuel',staterooms:'support-cost',passengerSupport:'support-cost',salary:'salary',mortgage:'mortgage',maintenance:'maintenance',lifeSupportRefill:q.pricingModel==='compartments-v1'?'support-refill':'support-pricing'}[q.kind];return '<h3>Calculation '+(reference?ruleInfo(reference):'')+'</h3>'+coveredPaymentsMarkup(q)+auditFacts([['Expense',q.label],['Location',q.worldName],...E.recurringExpenseDetails(q),['Total charge',money(q.amount)],...(q.notes?[['Notes',q.notes]]:[])])+'<p class="help rule-footnote">Recorded reference: '+esc(q.reference)+'</p>'+(q.fixedAmount?'':roundingFootnote([],q.roundingStep||1));}
 function expenseBundleSummary(quotes){
  const total=quotes.reduce((n,q)=>n+A.credit(q.amount),0n);
- return table(['Expense','Amount'],quotes.map(q=>'<tr><td>'+esc(q.label)+'</td><td class="number">'+money(q.amount)+'</td></tr>'))+auditFacts([['Combined total',money(String(total))]])+quotes.map(q=>'<details><summary>'+esc(q.label)+' calculation and rules</summary>'+expenseSummary(q)+'</details>').join('');
+ return table(['Expense','Amount'],quotes.flatMap(q=>q.benefit?[['Crew salaries',q.benefit.salaryAmount],['Mustering-out benefit ('+q.benefit.percent+'%)',q.benefit.total]]:[[q.label,q.amount]]).map(([label,amount])=>'<tr><td>'+esc(label)+'</td><td class="number">'+money(amount)+'</td></tr>'))+auditFacts([['Combined total',money(String(total))]])+quotes.map(q=>'<details><summary>'+esc(q.label)+' calculation and rules</summary>'+expenseSummary(q)+'</details>').join('');
 }
 function updateFuelAvailability(owner=accountsWriteOperation){
  if(!owner||!accountsWriteOwnerCurrent(owner)||accountsBusy()&&arguments.length===0)return false;
@@ -4149,6 +4164,8 @@ function updateExpenseEstimate(owner=accountsWriteOperation){
  const wasUpdating=owner.updating;owner.updating=true;
  try{
   for(const e of owner.form.querySelectorAll('[data-expense-kind]')){const selected=owner.form.elements['include-'+e.dataset.expenseKind].checked;e.hidden=!selected;assertAccountsCurrent(owner);for(const x of e.querySelectorAll('input,select')){x.disabled=!selected;assertAccountsCurrent(owner);}}
+  const fund=owner.form.elements.benefitEnabled,rate=owner.form.elements.benefitPercent,salary=owner.form.elements.salary;
+  if(fund&&rate&&salary){rate.disabled=fund.disabled||!fund.checked;assertAccountsCurrent(owner);salary.disabled=fund.disabled||fund.checked;assertAccountsCurrent(owner);salary.closest('label').hidden=fund.checked;assertAccountsCurrent(owner);}
   updateFuelAvailability(owner);assertAccountsCurrent(owner);
   let html,valid;
   try{
@@ -4179,7 +4196,7 @@ function shipExpenses(initialFuelType=null){
  return openAccountsModal(owner,fuelOnly?'Refuel':'Ship expenses',()=>`<p><strong>${esc(w.name)}</strong> · Actual ship location · Starport ${esc(port)}</p>${fuelOnly?'':`<p class="help">Select any or all expenses to pay together.</p>${btn('Select all expenses','expenses-all')}`}
  ${fuelOnly?'':`<fieldset class="expense-choice"><legend>${check('include-berthing','Berthing',!initialFuelType)}</legend><div data-expense-kind="berthing">${!saved&&E.berthMultipliers[port]?btn('Roll & save starport rate','berthing-rate','',true):''}${field('weeks','Weeks to pay',1,'number','min="1" step="1"')}<p class="help">One saved 1D roll per starport. The weekly rate is reused on later visits.</p></div></fieldset>`}
  <fieldset class="expense-choice"><legend>${fuelOnly?'<input type="checkbox" name="include-fuel" checked hidden>Fuel':check('include-fuel','Fuel',false)}</legend><div data-expense-kind="fuel" hidden>${fuelPlanning()}<div class="split">${select('fuelType','Fuel type',[['refined','Refined · Cr500/ton'],['unrefined','Purchased unrefined · Cr100/ton'],['water','Collect water · Free unrefined fuel']],initialFuelType||(['A','B'].includes(port)?'refined':'unrefined'))}${field('fuelTons','Fuel to acquire · tons',suggestedFuel(!!initialFuelType),'number','min="0" step="1"','tons')}</div>${state.settings.fuelAvailabilityAlert?'<p id="fuel-availability-advice" class="notice" role="status">'+esc(E.fuelAvailabilityAdvice(actual()))+' '+ruleInfo('fuel-availability')+'</p>':''}<p id="fuel-availability" class="notice" role="alert" hidden></p><p class="help">A/B list refined fuel; unrefined may be offered at referee discretion or under local policy. C/D list unrefined fuel. Usable water provides free unrefined fuel at any port, including E/X. Water collection is always selectable. Missing hydrographics or planet information is an advisory warning only. Confirming fuel expenses adds purchased or collected fuel to the configured fuel capacity. Collection equipment, time and fuel-grade effects are resolved in play. Power-plant and small-craft use are not tracked separately.</p>${check('otherSupplier','Other supplier / referee confirms purchased fuel availability (explain in notes)')}</div></fieldset>
- ${fuelOnly?'':`<fieldset class="expense-choice"><legend>${check('include-salary','Crew salaries')}</legend><div data-expense-kind="salary" hidden><div class="split">${field('salary','Total crew salaries · Cr per month',defaults.salary||'0','number','min="1" step="1"','credits')}${field('salaryMonths','Crew salaries · months to pay',1,'number','min="1" step="1"')}</div></div></fieldset>`}
+ ${fuelOnly?'':`<fieldset class="expense-choice"><legend>${check('include-salary','Crew salaries')}</legend><div data-expense-kind="salary" hidden><div class="split">${field('salary','Total crew salaries · Cr per month',defaults.salary||'0','number','min="1" step="1"','credits')}${field('salaryMonths','Crew salaries · months to pay',1,'number','min="1" step="1"')}</div>${activeCrew(state.ship).length?crewBenefitFields(state.ship):''}</div></fieldset>`}
  ${fuelOnly?'':recurringExpenseFields()}
  ${fuelOnly?'':'<p class="help">Cabin and person support costs are included in Refill life support, not paid separately. Existing stock and historical payments are retained without automatic credit. Crew salary is remembered after payment.</p>'}${field('expenseNotes',fuelOnly?'Notes / fuel source (optional)':'Notes / billing period (optional)','')}<div id="expense-estimate" aria-live="polite"></div><p class="help">${fuelOnly?'Confirming records only this fuel purchase or collection. Undo reverses the fuel and bank changes.':'One confirmation pays the selected expenses together. Each charge has its own ledger entry; undo reverses the whole payment.'}</p>`,fuelOnly?'Preview fuel':'Preview expenses');
 }
@@ -4202,6 +4219,7 @@ function rollBerthingRate(control=null){
 
 function ledgerAudit(id){
  const index=state.ledger.findIndex(l=>l.id===id),entry=state.ledger[index];if(!entry)throw Error('Ledger entry not found');
+ if(entry.crewBenefitSettlement){const q=entry.crewBenefitSettlement;modal('Crew benefit settlement',auditFacts([['Crew member',q.name],['Recorded at',recordedPaymentDate(state,entry)],['Settlement',q.outcome==='died'?'Returned to ship':'Paid from reserved fund'],['Reserved amount settled',money(q.amount)],['Bank change',money(entry.amount)]]),null);return;}
  if(entry.expense){modal('Ship expense details',auditFacts([['Recorded at',recordedPaymentDate(state,entry)],['Bank change',money(entry.amount)]])+expenseSummary({...entry.expense,worldName:entry.expense.worldName||state.worlds[entry.world]?.name||entry.world||'Not recorded'}),null);return;}
  const later=state.ledger.slice(index+1).reduce((n,e)=>n+A.credit(e.amount),0n),after=A.credit(state.bank)-later,before=after-A.credit(entry.amount);
  const related=entry.lotId?state.ledger.slice(0,index+1).reverse().find(e=>e.lotId===entry.lotId&&['Sale','Purchase'].includes(e.type)):null;

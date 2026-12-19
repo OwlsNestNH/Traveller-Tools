@@ -12,6 +12,8 @@ import {creditStep} from './rounding.mjs?v=lss-whole-days-20261108-1';
 import {roll} from './rules.mjs?v=lss-whole-days-20261108-1';
 import {SaveCommittedPublicationError} from './persistence.mjs?v=lss-whole-days-20261108-1';
 
+import {crewFund,crewPayroll,fundBalance} from './crew-benefits.mjs?v=lss-whole-days-20261108-1';
+
 const esc=escapeHtml;
 const money=formatCreditsText;
 const labels={mortgage:'Mortgage',maintenance:'Monthly maintenance',salary:'Crew salaries',staterooms:'Cabin upkeep',support:'Life support',fuel:'Fuel',berthing:'Port costs'};
@@ -19,6 +21,12 @@ const payableKinds=['mortgage','maintenance','salary','staterooms','berthing'];
 const fixed=kind=>kind==='mortgage'||kind==='maintenance';
 const facts=rows=>'<dl class="expense-facts service-facts">'+rows.map(([name,value])=>'<dt>'+esc(name)+'</dt><dd>'+esc(value)+'</dd>').join('')+'</dl>';
 const field=(name,label,value,extra='')=>`<label class="field">${esc(label)}<input name="${esc(name)}" type="number" value="${esc(value)}" ${extra}></label>`;
+
+export function crewBenefitFields(ship,{enabled=crewFund(ship).enabled,percent=crewFund(ship).percent,disabled=false}={}){
+ return '<label class="check"><input type="checkbox" name="benefitEnabled"'+(enabled?' checked':'')+(disabled?' disabled':'')+'> Mustering-out benefit fund</label>'+
+ field('benefitPercent','Benefit contribution (%)',percent,'min="0" max="100" step="1"'+(disabled||!enabled?' disabled':''))+
+ '<p class="help">Extra ship expense, not a payroll deduction. Uses the named roster salaries. Manage the roster in Ship expenses → Crew salaries.</p>';
+}
 
 // MonthlySupport is the existing cabin/person billing calculator. A missing
 // complement is unknown, even if the legacy billing helper could return zero.
@@ -28,8 +36,10 @@ export function expenseOverview(state,{separateCabinUpkeep=false}={}){
   const value=ship[kind],complete=kind==='mortgage'&&value?.remainingPayments===0;
   rows.push({kind,label:labels[kind],amount:value?(complete?'0':value.payment):null,due:!value?'Not configured':complete?'All payments paid':value.nextDueDate});
  }
- const salary=ship.expenses?.salary;
- rows.push({kind:'salary',label:labels.salary,amount:salary===undefined?null:String(salary),due:'Manually selected'});
+ const salary=ship.expenses?.salary,fund=crewFund(ship);
+ let payroll=null;if(fund.enabled){try{payroll=crewPayroll(ship,{benefitEnabled:true,benefitPercent:fund.percent},1);}catch{/* Empty salary is not a configured contribution. */}}
+ rows.push({kind:'salary',label:labels.salary,amount:fund.enabled?(payroll?String(payroll.monthly):null):salary===undefined?null:String(salary),due:'Manually selected'});
+ if(fund.enabled)rows.push({kind:'salary',label:'Mustering-out benefit ('+fund.percent+'%)',amount:payroll?.benefit.total??null,due:'With crew salaries'});
  const supportKnown=!!ship.accommodation&&supportComplement(ship).known;
  let support=null;try{if(supportKnown){const basis=consumableRefillBasis(state);support=String(BigInt(basis.dailyCredits)*28n);}}catch{/* Invalid or unknown complement stays unknown. */}
  rows.push({kind:'support',label:labels.support,amount:support,due:'Included when refilling'});
@@ -58,7 +68,7 @@ export function latestExpenseReceipt(state,kind,receiptId){
  * fresh draft. Persist route() / onNavigate to recover a particular receipt.
  * The host must forward each rendered data-arg unchanged to action().
  */
-export function createExpensePanels({document,separateCabinUpkeep=false,getState,isEditable,commit,render,showOverview,message=()=>{},openService,showSettings,onNavigate=()=>{},rollDie=()=>roll(1).total,onTerminalFailure=()=>{},onDiagnostic=()=>{},onComplete=()=>{},canRetry=()=>true,captureContext=()=>()=>true}){
+export function createExpensePanels({document,separateCabinUpkeep=false,getState,isEditable,commit,render,showOverview,message=()=>{},openService,showSettings,manageCrew,onNavigate=()=>{},rollDie=()=>roll(1).total,onTerminalFailure=()=>{},onDiagnostic=()=>{},onComplete=()=>{},canRetry=()=>true,captureContext=()=>()=>true}){
  let session=null,operation=null,generation=0,reloadMessage='';
  const active=()=>!!session;
  const route=()=>session?{kind:session.kind,...(session.mode==='receipt'?{receiptId:session.receiptId}:{})}:null;
@@ -79,7 +89,7 @@ export function createExpensePanels({document,separateCabinUpkeep=false,getState
   const campaign=getState(),base=structuredClone(campaign);
   if(!base.initialized||!base.worlds[base.actual])throw Error('Set up a campaign first.');
   const receipt=kind!=='expenses'&&!fresh?latestExpenseReceipt(base,kind,receiptId):null;
-  session={kind,token:uid(),mode:receipt?'receipt':receiptId?'missing-receipt':kind==='expenses'?'summary':'draft',receiptId:receipt?.id??receiptId,campaign,base,revision:base.revision,world:base.worlds[base.actual],editable:isEditable(),busy:false,invalidated:false,error:'',draft:{payments:'1',monthly:base.ship.expenses?.salary??'',weeks:'1'}};
+  session={kind,token:uid(),mode:receipt?'receipt':receiptId?'missing-receipt':kind==='expenses'?'summary':'draft',receiptId:receipt?.id??receiptId,campaign,base,revision:base.revision,world:base.worlds[base.actual],editable:isEditable(),busy:false,invalidated:false,error:'',draft:{payments:'1',monthly:base.ship.expenses?.salary??'',weeks:'1',benefitEnabled:crewFund(base.ship).enabled,benefitPercent:String(crewFund(base.ship).percent)}};
   const opened=session;notify();if(session!==opened)return;showOverview();if(session!==opened)return;render();if(session!==opened)return;
   if(document.defaultView?.matchMedia?.('(max-width:1099px)').matches)document.getElementById('expense-panel')?.scrollIntoView({block:'start',behavior:'instant'});
  }
@@ -116,7 +126,7 @@ export function createExpensePanels({document,separateCabinUpkeep=false,getState
  }
  function inputFor(current,state=current.base){
   const {kind,draft}=current;
-  return {kind,creditStep:creditStep(state),recurringShip:state.ship,...(fixed(kind)?{[kind+'Payments']:draft.payments}:kind==='salary'?{monthly:draft.monthly,months:draft.payments}:kind==='staterooms'?{period:'month',units:draft.payments,rooms:roomCounts(state.ship),roomService:state.ship.accommodation?.roomService}:{weeks:draft.weeks})};
+  return {kind,creditStep:creditStep(state),recurringShip:state.ship,...(fixed(kind)?{[kind+'Payments']:draft.payments}:kind==='salary'?{monthly:draft.monthly,months:draft.payments,benefitEnabled:draft.benefitEnabled,benefitPercent:draft.benefitPercent}:kind==='staterooms'?{period:'month',units:draft.payments,rooms:roomCounts(state.ship),roomService:state.ship.accommodation?.roomService}:{weeks:draft.weeks})};
  }
  function quote(current=session,state=current.base){
   const input=inputFor(current,state),q=expenseQuote(state.worlds[state.actual],input);
@@ -133,11 +143,22 @@ export function createExpensePanels({document,separateCabinUpkeep=false,getState
   const s=getState(),q=expenseOverview(s,{separateCabinUpkeep});
   return `<h2>Expenses</h2><h3>${esc(s.ship.name)}</h3><p class="help">Recurring costs use a 4-week (28-day) month. Select an expense name to open its controls.</p><table class="expense-table"><thead><tr><th scope="col">Expense</th><th scope="col" class="number">4-week cost</th><th scope="col">Next due</th></tr></thead><tbody>${q.rows.map(row=>'<tr><th scope="row">'+(row.kind==='maintenance'?'<span class="expense-maintenance-action">':'')+button(row.label+' ›','expense-open',row.kind).replace('class=""','class="expense-name"')+(row.kind==='maintenance'?ruleInfo('maintenance')+'</span>':'')+'</th><td class="number">'+esc(row.variable?'Variable':row.amount===null?'Not configured':money(row.amount))+'</td><td>'+esc(row.due)+'</td></tr>').join('')}</tbody><tfoot><tr><th scope="row">Regular 4-week total</th><td class="number">${money(q.total)}</td><td>${q.missing.length?'Partial total':''}</td></tr></tfoot></table><p class="help">Variable costs are excluded.${q.missing.length?' Not configured and excluded: '+esc(q.missing.join(', '))+'.':''}</p><p class="help">Life support includes cabin and person costs: the combined daily cost is rounded up before multiplying by 28. Only refilling supplies charges that cost. No occupants means zero cost. Existing stock and past receipts are retained without repricing or automatic credit. Opening an expense changes only this view.</p>`;
  }
+ function roster(ship,disabled){
+  const members=crewFund(ship).members;
+  const rows=members.map(member=>'<tr><th scope="row">'+esc(member.name)+'</th><td>'+money(member.monthly)+'</td><td>'+money(member.balance)+'</td><td>'+
+   (member.status==='aboard'?button('Edit','expense-crew-edit',member.id,false,disabled)+' '+button('Leaves','expense-crew-left',member.id,false,disabled)+' '+button('Dies','expense-crew-died',member.id,false,disabled):member.status==='died'?'Died':'Left')+'</td></tr>').join('');
+  return '<section aria-label="Crew benefit roster"><h3>Crew benefit roster</h3><p><strong>Reserved fund: '+money(fundBalance(ship))+'</strong></p>'+
+   (rows?'<div class="covered-payments-scroll"><table><thead><tr><th>Crew</th><th>Cr / 4 weeks</th><th>Benefit balance</th><th>Status / actions</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="help">No named crew yet. Add each crew member and their salary to contribute to the fund.</p>')+
+   button('Add crew member','expense-crew-add','',false,disabled)+'</section>';
+ }
+ function benefitRows(q){
+  return q.benefit?[['Crew salaries',money(q.benefit.salaryAmount)],['Mustering-out benefit ('+q.benefit.percent+'%)',money(q.benefit.total)]]:[];
+ }
  function previewMarkup(f){
   if(!f.valid)return '<p class="notice" role="alert">'+esc(f.error)+'</p>';
   const q=f.expense,schedule=q.mortgage||q.maintenance;
   const rows=schedule?[['Next unpaid due',q.kind==='mortgage'&&!schedule.after.remainingPayments?'None · all scheduled payments paid':schedule.after.nextDueDate]]:['salary','staterooms'].includes(q.kind)?[['Payments selected',session.draft.payments+' × 4 weeks']]:[['Weeks selected',session.draft.weeks]];
-  return coveredExpensePayments(q)+facts([...rows,['Cash remaining after payment',money(String(credit(session.base.bank)-credit(q.amount)))]])+`<div class="expense-total service-total"><span>Total to pay</span><strong>${money(q.amount)}</strong></div>`+details(q);
+  return coveredExpensePayments(q)+facts([...rows,...benefitRows(q),['Cash remaining after payment',money(String(credit(session.base.bank)-credit(q.amount)))]])+`<div class="expense-total service-total"><span>Total to pay</span><strong>${money(q.amount)}</strong></div>`+details(q);
  }
  function form(){
   const {kind,base,draft}=session,m=base.ship[kind];
@@ -148,7 +169,7 @@ export function createExpensePanels({document,separateCabinUpkeep=false,getState
   const disabled=stale(),extra=disabled?' disabled':'';
   let fields;
   if(fixed(kind))fields=facts([['Fixed cost / 4 weeks',money(m.payment)],['First unpaid due',m.nextDueDate]])+field('payments','Number of payments',draft.payments,`min="1" step="1" required${kind==='mortgage'?' max="'+m.remainingPayments+'"':''}${extra}`);
-  else if(kind==='salary')fields=field('monthly','Crew salaries · Cr / 4 weeks',draft.monthly,'min="1" step="1" required'+extra)+field('payments','Number of payments',draft.payments,'min="1" step="1" required'+extra)+'<p class="help">The entered monthly salary is saved only when this payment is recorded.</p>';
+  else if(kind==='salary')fields='<div id="crew-manual-salary"'+(draft.benefitEnabled?' hidden':'')+'>'+field('monthly','Crew salaries · Cr / 4 weeks',draft.monthly,'min="1" step="1"'+(disabled||draft.benefitEnabled?' disabled':''))+'</div>'+field('payments','Number of payments',draft.payments,'min="1" step="1" required'+extra)+crewBenefitFields(base.ship,{enabled:draft.benefitEnabled,percent:draft.benefitPercent,disabled})+'<p class="help">Confirmed payments remember the salary and benefit settings for this ship.</p>';
   else if(kind==='staterooms')fields=facts([['Cabin upkeep / 4 weeks',money(String(monthlyCabinUpkeep(base.ship)))]])+field('payments','Number of 4-week periods',draft.payments,'min="1" step="1" required'+extra)+'<p class="help">Uses existing cabin counts and custom cabin rates in Settings. This payment covers cabin upkeep only; it adds no consumable LSS. Do not pay the same period again through Accounts.</p>';
   else{
    let rate;
@@ -159,13 +180,13 @@ export function createExpensePanels({document,separateCabinUpkeep=false,getState
    fields=facts([['Starport',session.world.name+' · '+rate.port],['Saved weekly rate',money(rate.weekly)],['Saved 1D roll',rate.die??'No roll required']])+field('weeks','Weeks to pay',draft.weeks,'min="1" step="1" required'+extra);
   }
   const f=forecast();
-  return previousMarkup+'<form id="expense-form" data-expense-session="'+esc(session.token)+'">'+fields+'</form><div id="expense-quote" aria-live="polite">'+previewMarkup(f)+'</div><div class="expense-actions service-actions">'+button('Cancel','expense-cancel')+button(f.valid?'Pay '+money(f.expense.amount):'Pay','expense-pay','',true,disabled||!f.valid||session.busy)+'</div><p class="help">'+(session.busy?'Saving payment…':'Only Pay records the displayed payment. Back or Cancel discards unsaved changes.')+'</p>';
+  return previousMarkup+'<form id="expense-form" data-expense-session="'+esc(session.token)+'">'+fields+'</form>'+(kind==='salary'?roster(base.ship,disabled):'')+'<div id="expense-quote" aria-live="polite">'+previewMarkup(f)+'</div><div class="expense-actions service-actions">'+button('Cancel','expense-cancel')+button(f.valid?'Pay '+money(f.expense.amount):'Pay','expense-pay','',true,disabled||!f.valid||session.busy)+'</div><p class="help">'+(session.busy?'Saving payment…':'Only Pay records the displayed payment. Back or Cancel discards unsaved changes.')+'</p>';
  }
  function receipt(){
   const entry=latestExpenseReceipt(getState(),session.kind,session.receiptId);
   if(!entry)return '<p class="notice" role="status">This saved payment is no longer in the ledger. It may have been undone or the campaign replaced. Return to Expenses to use the current campaign.</p>';
   const q=entry.expense,schedule=q.mortgage||q.maintenance;
-  const rows=[['Paid amount',money(q.amount)],['Paid on',recordedPaymentDate(getState(),entry)]];
+  const rows=[['Paid amount',money(q.amount)],...benefitRows(q),['Paid on',recordedPaymentDate(getState(),entry)]];
   if(schedule){rows.push(['Payments recorded',String(schedule.periods)],['Next unpaid due',q.kind==='mortgage'&&!schedule.after.remainingPayments?'None · all scheduled payments paid':schedule.after.nextDueDate]);if(q.kind==='mortgage')rows.push(['Payments remaining',String(schedule.after.remainingPayments)]);}
   return '<section class="expense-receipt" role="status" data-receipt-id="'+esc(entry.id)+'"><h3>Saved · ✓ Payment recorded</h3>'+facts(rows)+'</section>'+coveredExpensePayments(q)+details(q);
  }
@@ -183,7 +204,10 @@ export function createExpensePanels({document,separateCabinUpkeep=false,getState
   const form=document.getElementById('expense-form');
   if(form&&form.dataset?.expenseSession===session.token&&!stale()){
    let changed=false;
-   for(const el of form.elements)if(Object.hasOwn(session.draft,el.name)&&session.draft[el.name]!==el.value){session.draft[el.name]=el.value;changed=true;}
+   for(const el of form.elements){
+    const value=el.type==='checkbox'?el.checked:el.value;
+    if(Object.hasOwn(session.draft,el.name)&&session.draft[el.name]!==value){session.draft[el.name]=value;changed=true;}
+   }
    if(changed){session.intent=null;session.error='';const box=document.getElementById('expense-quote');if(box)box.innerHTML=previewMarkup(forecast());}
   }
   syncControls();
@@ -197,7 +221,10 @@ export function createExpensePanels({document,separateCabinUpkeep=false,getState
    if(!same())return;el.textContent=f.valid?'Pay '+money(f.expense.amount):'Pay';
   }
   if(!same())return;
-  for(const el of document.querySelectorAll('#expense-panel input,#expense-panel select,#expense-panel [data-action="expense-berthing-rate"],#expense-panel [data-action="expense-settings"]')){if(!same())return;el.disabled=invalid||current.busy;}
+  for(const el of document.querySelectorAll('#expense-panel input,#expense-panel select,#expense-panel [data-action="expense-berthing-rate"],#expense-panel [data-action="expense-settings"],#expense-panel [data-action^="expense-crew-"]')){
+   if(!same())return;el.disabled=invalid||current.busy||(el.name==='benefitPercent'&&!current.draft.benefitEnabled)||(el.name==='monthly'&&current.draft.benefitEnabled);
+  }
+  const manual=document.getElementById('crew-manual-salary');if(manual&&same())manual.hidden=current.draft.benefitEnabled;
   if(!same())return;
   const node=document.getElementById('expense-status');if(node&&same()){node.textContent=notice;if(same())node.hidden=!notice;}
  }
@@ -342,6 +369,7 @@ export function createExpensePanels({document,separateCabinUpkeep=false,getState
    const context=captureContext();close({render:false});if(!session&&context())showSettings(current.kind);return true;
   }
   assertCurrent(current);sync();
+  if(name.startsWith('expense-crew-')&&current.kind==='salary'){manageCrew?.(name.slice('expense-crew-'.length),value);return true;}
   if(name==='expense-pay')await savePayment(current);
   else if(name==='expense-berthing-rate'&&current.kind==='berthing')await saveRate(current);
   return true;

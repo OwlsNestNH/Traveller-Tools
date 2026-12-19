@@ -30,6 +30,13 @@ export function dashboardData(state){
   if(amount!==0n)cashPoints.push({id:entry.id,label:entry.type,date:recordedPaymentDate(state,entry),balance:String(balance)});
   if(nonIncome.has(entry.type)){if(amount>0n)otherInflows+=amount;else otherOutflows-=amount;continue;}
   if(!amount)continue;
+  if(entry.expense?.benefit){
+   for(const [label,cost] of [['Crew salaries',entry.expense.benefit.salaryAmount],['Mustering-out benefits',entry.expense.benefit.total]]){
+    const change=credit(cost);if(change)expenses.set(label,(expenses.get(label)||0n)+change);
+   }
+   continue;
+  }
+  if(entry.type==='Crew benefit returned'){const label='Mustering-out benefits';expenses.set(label,(expenses.get(label)||0n)-amount);continue;}
   const label=category(entry),map=amount>0n?income:expenses;map.set(label,(map.get(label)||0n)+(amount>0n?amount:-amount));
  }
  const overall=recordedOperatingResult(entries);
