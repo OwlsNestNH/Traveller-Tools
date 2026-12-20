@@ -1,5 +1,5 @@
 import {createShipApi} from './api.mjs';
-import {buildWorksheet} from './worksheet-layout.mjs';
+import {buildWorksheet, isWorksheetStage} from './worksheet-layout.mjs';
 import {renderEditableWorksheet,isEmptyAdvantage} from './worksheet.mjs';
 import {renderOptionReferences} from './reference-view.mjs';
 
@@ -59,7 +59,7 @@ const blockOpen = new Map();
 const revealedAdvantages = new Set();
 const projectionOpen = new Map();
 let initialEditors = true;
-const editorStages = () => worksheetModel?.stages.filter(stage => stage.rows.length) || [];
+const editorStages = () => worksheetModel?.stages.filter(isWorksheetStage) || [];
 
 function announce(message, error = false) {
   const box = $('notice');
@@ -121,6 +121,13 @@ function setPage(page) {
 }
 
 function openSection(id, focusField) {
+  if (!editorStages().some(stage => stage.id === id)) {
+    activeSection = 'worksheet';
+    setPage('worksheet');
+    $('construction').scrollIntoView({block:'start'});
+    $('construction').focus({preventScroll:true});
+    return;
+  }
   activeSection = id;
   const globalField = focusField === 'allowAdditionalAdvantages';
   if (!globalField) openSections.add(id);

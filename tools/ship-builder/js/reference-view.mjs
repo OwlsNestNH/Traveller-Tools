@@ -1,5 +1,5 @@
 import {getControlReference, getOptionReference} from './option-references.mjs';
-import {worksheetControlLabel} from './worksheet-layout.mjs';
+import {worksheetControlLabel, isWorksheetStage} from './worksheet-layout.mjs';
 
 // Read-only presentation. These filters change reference-browser state only;
 // construction choices and availability remain the worksheet/API's concern.
@@ -163,6 +163,8 @@ export function renderOptionReferences(model, view, state = {}, hooks = {}) {
     || rows.find(item => controlsFor(item).some(control => control.field === state.field)) || rows[0];
   const controls = controlsFor(row);
   const control = controls.find(item => item.field === state.field) || controls[0];
+  const onWorksheet = isWorksheetStage(stage);
+  const settingLabel = item => (worksheetControlLabel(row,item) || item.field) + (onWorksheet ? '' : ' · ' + item.field);
   state.stageId = stage?.id || '';
   state.rowId = row?.id || '';
   state.field = control?.field || '';
@@ -176,7 +178,7 @@ export function renderOptionReferences(model, view, state = {}, hooks = {}) {
   toolbar.append(filterSelect('reference-component', 'Component', rows.map(item => ({value:item.id, label:item.label || item.id})), state.rowId, value => {
     state.rowId = value; state.field = ''; state.query = ''; changed();
   }, 'No components'));
-  toolbar.append(filterSelect('reference-setting', 'Setting', controls.map(item => ({value:item.field, label:worksheetControlLabel(row,item) || item.field})), state.field, value => {
+  toolbar.append(filterSelect('reference-setting', 'Setting', controls.map(item => ({value:item.field, label:settingLabel(item)})), state.field, value => {
     state.field = value; state.query = ''; changed();
   }, row ? 'Construction result' : 'No settings'));
 
@@ -199,7 +201,7 @@ export function renderOptionReferences(model, view, state = {}, hooks = {}) {
     pane.append(node('p', 'No worksheet components are available.', 'reference-empty'));
     return pane;
   }
-  pane.append(node('h2', (control && worksheetControlLabel(row,control)) || row.label || stage.name, 'reference-heading'));
+  pane.append(node('h2', (control && settingLabel(control)) || row.label || stage.name, 'reference-heading'));
   if (!control) {
     search.disabled = true;
     pane.append(node('p', 'This worksheet allocation has no separate setting.', 'reference-note'));
@@ -209,7 +211,11 @@ export function renderOptionReferences(model, view, state = {}, hooks = {}) {
 
   const value = currentValue(control, view);
   const browsable = control.type === 'select' || control.type === 'quirks';
-  appendControlDetails(pane, control, value, {showCurrent:!browsable, showMissing:!browsable});
+  const detailsControl = onWorksheet ? control : {...control,
+    mode:control.mode === 'manual' ? 'retained source override' : 'reserved',
+    help:'Reserved source cell; retained for compatibility. No defined default or supported choices.',
+  };
+  appendControlDetails(pane, detailsControl, value, {showCurrent:!browsable, showMissing:!browsable});
   if (!browsable) {
     search.disabled = true;
     if (control.type === 'records') pane.append(recordTable(control, value));
