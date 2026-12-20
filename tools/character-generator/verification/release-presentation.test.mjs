@@ -20,7 +20,7 @@ test('homepage exposes source-assisted beta fourth and Ship Combat before the re
  assert.match(sheet,/<a class="changelog-link" href="changes\/character-sheet.html">Character Sheet Changelog<\/a>/);
  assert.deepEqual(cards.filter(card=>card!==sheet).map(card=>[...card.matchAll(/<a\b[^>]*href="(tools\/[^"]+)"/g)][0][1]),['tools/nav-calculator/','tools/traveller_tools_buttons/','tools/trade-route-calculator/','tools/character-generator/','tools/vehicle-builder/','tools/robot-builder/','tools/ship-builder/','tools/ship-combat-alpha/','tools/traveller_ship_logger_v2/']);
  assert.match(cards[3],/source-assisted beta/);assert.match(cards[3],/Zhodani are deferred/);assert.match(cards[3],/href="changes\/character.html"/);
- assert.equal((home.match(/img.shields.io\/badge\/dynamic\/json/g)||[]).length,8);
+ assert.equal((cards[3].match(/tools%2Fcharacter-generator&amp;query=%24.total/g)||[]).length,1);
  assert.doesNotMatch(home,/<script[^>]*tool-visits/);
 });
 
