@@ -53,3 +53,11 @@ test('named examples carry explicit source and assumption notes without private 
     assert.doesNotMatch(exportDesign(d),/drive\.google|docs\.google|\/workspace\/|file_id/);
   }
 });
+
+test('Core Launch preserves published construction and starts as an independent design', () => {
+  const launch = createExample('launch-core2022');
+  const { totals } = evaluateDesign(launch);
+  assert.deepEqual([totals.tonnage,totals.cargoTons,totals.powerGenerated,totals.powerRequired,totals.fuelTons,totals.costCr,totals.crewCount], [20,14.8,10,6,1,2367000,1]);
+  launch.inputs['Main!G4'] = 30;
+  assert.equal(createExample('launch-core2022').inputs['Main!G4'], 20);
+});

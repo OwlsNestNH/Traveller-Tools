@@ -2,7 +2,26 @@
 // Original publications and private audit materials are not distributed here.
 const examples=[
   {
+    id: 'launch-core2022',
+    name: 'Launch',
+    book: 'Core Rulebook Update 2022',
+    page: '220',
+    description: 'TL12, Thrust 1, 14.8 dtons cargo, MCr2.367. One pilot works from the bridge; the book lists no separate accommodation.',
+    design: {
+      schemaVersion: 2, name: 'Launch', autoPower: false,
+      notes: 'Core Rulebook Update 2022, p. 220. The listed 10 Power, 1 dton fuel, 14.8 dtons cargo and Cr2,367,000 price reconcile. Standardised pricing reproduces the listed total. One pilot; no extra cabin or seat is charged on top of the bridge. Full LSS is a builder default, not a published load.',
+      inputs: {
+        'Main!D4': 12, 'Main!G4': 20, 'Main!G5': 'Streamlined',
+        'Main!G19': 'Thrust 1', 'Main!E30': 'Fusion (TL 8)', 'Main!H30': 10,
+        'Main!G40': '4 Weeks', 'Main!F53': 'Bridge', 'Main!F67': 'Computer/5',
+        'Main!E112': 'Basic', 'Main!B348': 1, 'Main!G427': 'Standardised'
+      }
+    }
+  },
+  {
     "id": "harrier-hg2022",
+    "book": "Pirates of Drinax, Book 2 (Updated)",
+    "page": "10–12",
     "name": "Harrier — HG2022 adaptation",
     "description": "200t/TL15, M6/J2. Published advantages, eleven crew, manual 260 power and visible current-rules differences.",
     "design": {
@@ -99,6 +118,8 @@ const examples=[
   },
   {
     "id": "ruguelka-corsair-hg2022",
+    "book": "Aliens of Charted Space, Vol. 1 (2020)",
+    "page": "236",
     "name": "Ruguelka Corsair — corrected HG2022 build",
     "description": "400t/TL12, M5/J2. Original Aliens Volume 1 design reconciled to 63t cargo while retaining its other capabilities.",
     "design": {
@@ -182,5 +203,5 @@ const examples=[
   }
 ];
 
-export function getPublishedExampleEntries(){return examples.map(({id,name,description})=>({id,name,description}));}
+export function getPublishedExampleEntries(){return examples.map(({id,name,description,book,page,design})=>({id,name,description,book,page,tons:design.inputs['Main!G4']}));}
 export function getPublishedExample(id){const found=examples.find(example=>example.id===id);return found?structuredClone(found.design):undefined;}
