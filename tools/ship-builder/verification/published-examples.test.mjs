@@ -100,3 +100,51 @@ test('stock catalogue tranche loads independent current-rules reconstructions',(
   assert.match(createExample('sulieman-hg2022').notes,/Core Rulebook Update 2022 p\. 190/);
   assert.match(createExample('subsidised-merchant-hg2022').notes,/Core Rulebook Update 2022 p\. 210/);
 });
+
+
+test('remaining approved stock designs preserve principal source inputs and export independently',()=>{
+  const cases=[
+    ['express-boat-hg2022',100,0,4,20,41],
+    ['safari-hg2022',200,1,2,105,41],
+    ['sdb-200-hg2022',200,9,0,240,6],
+    ['sdb-200-core2022',200,9,0,240,6],
+    ['jump-shuttle-hg2022',200,3,3,105,115],
+    ['yacht-hg2022',200,1,1,90,22],
+    ['yacht-core2022',200,1,1,90,22],
+    ['gazelle-hg2022',400,5,5,570,null],
+    ['gazelle-core2022',400,6,5,540,128],
+    ['fleet-courier-hg2022',400,5,5,380,230],
+    ['laboratory-hg2022',360,2,2,180,82],
+    ['laboratory-core2022',400,2,2,180,82],
+    ['patrol-corvette-hg2022',400,4,3,300,122],
+    ['patrol-corvette-core2022',400,4,3,405,124],
+    ['donosev-hg2022',400,3,3,210,124],
+    ['donosev-core2022',400,2,3,210,124],
+    ['dragon-hg2022',400,7,0,450,12],
+    ['nishemani-hg2022',400,3,2,230,82]
+  ];
+  for(const [id,tons,m,j,power,fuel] of cases){
+    const entry=getExamples().find(x=>x.id===id);
+    assert.ok(entry,id); assert.equal(entry.tons,tons,id);
+    const d=createExample(id), e=evaluateDesign(d);
+    assert.equal(d.inputs['Main!G19'],m?'Thrust '+m:'None',id);
+    assert.equal(d.inputs['Main!G24'],j?'Jump '+j:'None',id);
+    assert.equal(d.autoPower,false,id); assert.equal(e.totals.tonnage,tons,id);
+    assert.equal(e.totals.powerGenerated,power,id);
+    if(fuel!==null) assert.equal(e.totals.fuelTons,fuel,id);
+    assert.ok(Number.isFinite(e.totals.constructionCostCr),id+' cost');
+    assert.ok(Number.isFinite(e.totals.cargoTons),id+' cargo');
+    assert.equal(d.customComponents.length,0,id);
+    assert.deepEqual(importDesign(exportDesign(d)),d,id);
+    assert.doesNotMatch(exportDesign(d),/drive\.google|docs\.google|\/workspace\/|file_id/);
+    d.inputs['Main!G4']=tons+1;
+    assert.equal(createExample(id).inputs['Main!G4'],tons,id);
+  }
+  assert.match(createExample('safari-hg2022').notes,/Core Rulebook Update 2022 p\. 198/);
+  assert.equal(createExample('sdb-200-hg2022').inputs['Main!H194'],240);
+  assert.equal(createExample('sdb-200-core2022').inputs['Main!H194'],144);
+  assert.equal(createExample('laboratory-hg2022').inputs['Main!D229'],'Docking Clamp, Type II');
+  assert.equal(createExample('laboratory-core2022').inputs['Main!D229'],'Docking Space');
+  assert.equal(createExample('donosev-hg2022').inputs['Main!G5'],'Dispersed Structure');
+  assert.equal(createExample('donosev-core2022').inputs['Main!G5'],'Standard');
+});
