@@ -752,7 +752,7 @@ function renderPrintSheet() {
 function renderStockShips(select, items) {
   const selected = select.value;
   const groups = new Map();
-  const stock = items.filter(item => item.book && Number.isFinite(item.tons) && item.tons <= 2000)
+  const stock = items.filter(item => item.book && Number.isFinite(item.tons) && item.tons < 2000)
     .sort((a, b) => a.book.localeCompare(b.book) || a.tons - b.tons || a.name.localeCompare(b.name));
   for (const item of stock) {
     if (!groups.has(item.book)) groups.set(item.book, []);
@@ -849,7 +849,7 @@ $('example-design').addEventListener('change', () => {
   renderStockNote($('example-design').value);
 });
 $('load-design').addEventListener('click', () => { const id = $('saved-design').value; if (id && canReplace()) safely(() => api.loadDesign(id), 'Saved ship loaded.'); });
-$('load-example').addEventListener('click', () => { const id = $('example-design').value; if (id && canReplace()) safely(() => api.loadExample(id), 'Design opened as an unsaved draft.'); });
+$('load-example').addEventListener('click', () => { const id = $('example-design').value; if (id && canReplace()) safely(() => { const loaded = api.loadExample(id); setPage('worksheet'); return loaded; }, 'Design opened as an unsaved draft.'); });
 $('expand-editors').addEventListener('click', () => {
   const stages = editorStages();
   const allOpen = stages.length > 0 && stages.every(stage => openSections.has(stage.id));

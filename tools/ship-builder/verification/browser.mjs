@@ -220,9 +220,11 @@ try {
   equal('an unused legacy turret is an empty worksheet row',await page.locator('[data-block-id="weapons-turrets-r143"]').getAttribute('data-fitted'),'false');
   equal('legacy turret and loadout quantities remain zero',[await field('weapons','Main!I143').inputValue(),await field('weapons','Main!I144').inputValue()],['0','0']);
   equal('stock picker groups the source and displays tonnage', await page.locator('#example-design optgroup[label="Core Rulebook Update 2022"] option').textContent(), '20 dtons: Launch');
+  await page.locator('#view-references').click();
   await page.locator('#example-design').selectOption('launch-core2022');
   equal('stock picker shows the launch source page', (await page.locator('#example-note').textContent()).includes('p. 220'), true);
   await page.locator('#load-example').click(); await ready();
+  equal('stock load returns to the editable worksheet', await page.locator('#view-worksheet').getAttribute('aria-pressed'), 'true');
   equal('stock Launch loads audited hull and cargo', [(await metrics())['Hull displacement'], (await metrics())['Cargo available'], await cost()], ['20 dT','14.8 dT','MCr 2.367']);
   await page.locator('#example-design').selectOption('small-craft-25');
   await page.locator('#load-example').click();await ready();
