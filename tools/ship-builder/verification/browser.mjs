@@ -153,7 +153,10 @@ try {
   equal('all 23 distinct Core quirks are offered', await page.locator('#quirks-quirks-quirks-picker option').count(), 24);
   await addQuirk('trader-well-maintained');
   equal('well maintained halves monthly maintenance', (await metrics())['Monthly maintenance'], 'Cr 1,480.42');
-  check('an existing quirk cannot be selected twice', await page.locator('#quirks-quirks-quirks-picker option[value="trader-well-maintained"]').isDisabled());
+  // isDisabled() follows an enclosing label to its select in Playwright 1.58.2.
+  // Inspect the option itself; the picker must remain enabled for other quirks.
+  check('an existing quirk option is disabled', await page.locator('#quirks-quirks-quirks-picker option[value="trader-well-maintained"]').evaluate(option => option.disabled && option.hasAttribute('disabled')));
+  check('Add quirk waits for a new distinct choice', await page.getByRole('button',{name:'Add quirk',exact:true}).isDisabled());
   await addQuirk('shared-hull-damage');
   equal('ten-percent Hull damage changes current Hull to 72', (await metrics())['Hull points'], '72');
   await removeQuirk('trader-well-maintained');

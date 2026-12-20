@@ -24,7 +24,17 @@ assert.deepEqual([...sheetCard.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match =
  ['tools/character-sheet/', 'changes/character-sheet.html']);
 assert.doesNotMatch(sheetCard, /class="tool-visits"/);
 assert.match(sheetCard, /class="changelog-link" href="changes\/character-sheet.html"/);
-const cards = allCards.filter(card => card !== sheetCard);
+const shipCards = allCards.filter(card => /<h2>Traveller Ship Builder<\/h2>/.test(card));
+assert.equal(shipCards.length, 1, 'The new Ship Builder has exactly one homepage card.');
+const shipCard = shipCards[0];
+assert.deepEqual([...shipCard.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1]),
+ ['tools/ship-builder/', 'changes/ship-builder.html']);
+assert.match(shipCard, /class="primary-launch" href="tools\/ship-builder\/" target="_blank" rel="noopener" aria-label="Launch Traveller Ship Builder"/);
+assert.match(shipCard, /class="changelog-link" href="changes\/ship-builder.html"/);
+assert.match(shipCard, /<strong>Alpha\.<\/strong>/);
+assert.doesNotMatch(shipCard, /class="tool-visits"/);
+assert.equal(run('/Traveller-Tools/tools/ship-builder/').requests.length, 0, 'The new ship builder does not silently add a counter.');
+const cards = allCards.filter(card => card !== sheetCard && card !== shipCard);
 assert.deepEqual(cards.map(card => card.match(/<h2>(.*?)<\/h2>/)[1]), [
  'Nav Calculator',
  'Traveller Tool Locker',
@@ -51,7 +61,7 @@ for (const [index, tool, changelog] of [[3, 'character-generator', 'character'],
  assert.equal(badge.searchParams.get('label'), 'visits');
 }
 assert.match(cards[6], /<strong>Under construction<\/strong>/);
-console.log('PASS restricted Character Sheet listing and existing homepage tool order and moved-card launch links, changelogs, status and independent visit badges.');
+console.log('PASS Character Sheet and Ship Builder listings and existing homepage tool order and moved-card launch links, changelogs, status and independent visit badges.');
 console.log('PASS eight independent tool counters, redirect exclusion, read-only homepage, canonical paths, duplicate script guard, background-tab deferral and offline/preview exclusion.');
 
 
