@@ -209,12 +209,12 @@ const hg='High Guard Update 2022', core='Core Rulebook Update 2022';
 const stock = ({id,name,book=hg,page,tl=12,tons,thrust,jump,power,weeks=4,rooms,low=0,common=0,crew,extras={},notes,description,additionalDuties=[]})=>{
   const inputs={
     'Main!D4':tl,'Main!G4':tons,'Main!G5':'Streamlined',
-    'Main!G19':'Thrust '+thrust,'Main!G24':'Jump '+jump,
+    'Main!G19':thrust?'Thrust '+thrust:'None','Main!G24':jump?'Jump '+jump:'None',
     'Main!E30':'Fusion (TL 12)','Main!H30':power,
-    'Main!G39':'J-'+jump,'Main!G40':weeks+' Weeks',
+    ...(jump?{'Main!G39':'J-'+jump}:{}),'Main!G40':weeks+' Weeks',
     'Main!F53':'Bridge','Main!F67':'Computer/5',
-    'Main!E112':'Civilian Grade','Main!F74':'Jump Control/'+jump,
-    'Main!F46':'Fuel Processors','Main!H46':jump*20,
+    'Main!E112':'Civilian Grade',...(jump?{'Main!F74':'Jump Control/'+jump}:{}),
+    'Main!F46':jump?'Fuel Processors':'None','Main!H46':jump*20,
     'Main!H376':rooms,'Main!H387':low,'Main!H396':common,
     'Main!G427':'Standardised'
   };
@@ -280,6 +280,54 @@ const stockShips=[
     description:'M1/J1, 201 dtons published cargo; also Core Rulebook Update 2022 p. 210.',
     notes:'Also Core Rulebook Update 2022 p. 210. Same component configuration; Core lists discounted launch price MCr2.367 while High Guard lists raw MCr2.63. Current catalogue uses raw craft price. Pilot also operates launch; no extra crew counted.'})
 ];
+
+// The remaining small hulls have unusual operating or carried-craft arrangements.
+const nestedATV={D238:'ATV',I238:1,D239:'None'};
+const yachtCraft={D228:"Ship's Boat",I228:1,D229:'Docking Space',I229:1,D233:'Air/Raft',I233:1,D234:'Docking Space',I234:1,...nestedATV};
+const defenceCrew={347:1,348:3,351:1,352:1,354:4,358:1,359:1,360:1};
+const defenceFit={G5:'Standard',F10:'Reinforced',F8:'Crystaliron',I8:13,G346:'Military',F45:'Fuel Scoops',
+  F67:'Computer/35',E112:'Improved',E114:'Countermeasures Suite',I114:1,
+  F143:'Triple Turret',I143:1,F144:'Beam Laser',I144:3,
+  F148:'Triple Turret',I148:1,F149:'Missile Rack',I149:3,
+  D194:'Missiles',F205:'Manoeuvre Drive',F206:'Power Plant',F207:'Bridge',F208:'Sensors',
+  F46:'Fuel Processors',H46:20,D314:'Medical Bay',I314:1,D298:'Repair Drones',I298:2,
+  F71:'Auto-Repair/1',F72:'Evade/2',F73:'Fire Control/2'};
+stockShips.push(
+  stock({id:'express-boat-hg2022',name:'Express Boat',page:'158',tl:13,tons:100,thrust:0,jump:4,power:20,rooms:1,crew:{349:1},
+    extras:{G5:'Sphere',N24:'Budget',O24:'Increased Size',E30:'Fusion (TL 8)',E34:'Batteries (TL 10)',H34:1,F67:'Computer/15',I68:true,E112:'Basic',E121:'Mail Distribution Array (Advanced)',I121:1,D323:'Re-Entry Capsule',I323:1,F46:'None',H46:0},
+    additionalDuties:[{crewRow:349,role:'engineer'}],
+    description:'J4 courier, no manoeuvre drive; 40-power battery reserve.',
+    notes:'Published cargo 2.75 dtons. One combined astrogator/engineer. The tender recharges the battery during refuelling; inspect the engine’s jump-power calculation before approving this design.'}),
+  stock({id:'safari-hg2022',name:'Animal Safari Ship',page:'173',tons:200,thrust:1,jump:2,power:105,rooms:11,common:20,crew:medicalCrew,
+    extras:{I68:true,F143:'Double Turret',I143:1,D228:'Launch',I228:1,D229:'Docking Space',I229:1,D233:'Air/Raft',I233:1,D234:'Docking Space',I234:1,...nestedATV,D305:'Multi-Environment Space',H305:8,I305:2},
+    description:'M1/J2 expedition ship; also Core p. 198.',
+    notes:'Also Core Rulebook Update 2022 p. 198. The two 8-ton specimen spaces use current equipment overhead (16.8 dtons total). The trophy lounge is included in 20 tons of commons. ATV is stored on the launch, not in a separate mothership docking bay. Core uses discounted launch price and prints 14 cargo; High Guard prints 13.2. No adjustment to force either total.'}),
+  stock({id:'sdb-200-hg2022',name:'System Defence Boat — High Guard',page:'175',tl:15,tons:200,thrust:9,jump:0,power:240,weeks:12,rooms:15,common:4,crew:defenceCrew,
+    extras:{...defenceFit,F12:'Radiation Shielding',F54:'Holographic',H194:240},
+    description:'Non-jump, Thrust 9, reinforced hull; 240 missile storage.',
+    notes:'Published cargo 14.6 dtons. The source’s reactor and weapon load are retained without automatic resizing; missile storage does not include purchased ammunition.'}),
+  stock({id:'sdb-200-core2022',name:'System Defence Boat — Core',book:core,page:'200',tl:15,tons:200,thrust:9,jump:0,power:240,weeks:12,rooms:15,common:4,crew:defenceCrew,
+    extras:{...defenceFit,H194:144},
+    description:'Non-jump, Thrust 9, Core 144 missile storage.',
+    notes:'Core prints 33 dtons armour, 22.85 cargo and a different sensor price. Current rules determine armour and sensor costs. Unlike High Guard, Core does not list holographic controls or radiation shielding.'}),
+  stock({id:'jump-shuttle-hg2022',name:'Jump Shuttle',page:'177',tl:13,tons:200,thrust:3,jump:3,power:105,rooms:2,common:2,crew:basicCrew,
+    extras:{G5:'Standard',N24:'Advanced',O24:'Decreased Fuel',G39:'J-6',F53:'Small Bridge',F67:'Computer/10',I68:true,F45:'Fuel Scoops',
+      D228:'Empty',H228:100,I228:0,D229:'Docking Clamp, Type III',I229:1,
+      D233:'Empty',H233:400,I233:0,D234:'Docking Clamp, Type IV',I234:1,
+      E18:'Cargo',E23:'Cargo',E38:'Cargo',F348:'Staterooms, Double Occupancy',F349:'Staterooms, Double Occupancy'},
+    description:'M3/J3 unloaded, two docking clamps and fuel for two jumps.',
+    notes:'Unloaded 200-ton drive rating; external vessels are not included in the initial drive sizing. Clamps are empty. Published 115 tons fuel and 2 cargo; attach/carry capability and reduced-fuel accounting need explicit review.'}),
+  stock({id:'yacht-hg2022',name:'Type Y Yacht — High Guard',page:'179',tons:200,thrust:1,jump:1,power:90,weeks:8,rooms:12,common:13,crew:medicalCrew,
+    extras:{G5:'Standard',...yachtCraft,H374:1,D315:'Studio',I315:1,D290:'Training Facilities',I290:2,
+      E398:'Gourmet Kitchen',H398:6,I398:1,E399:'Hot Tub',H399:4,I399:1,E400:'Theatre',H400:8,I400:1,E401:'Wet Bar',I401:1},
+    description:'M1/J1 pleasure yacht with separately selected amenities.',
+    notes:'Published cargo 16 dtons. ATV is on the ship’s boat, not in a separate mothership bay. Current fitness-facility power and carried-craft costs are calculated by the engine.'}),
+  stock({id:'yacht-core2022',name:'Type Y Yacht — Core',book:core,page:'202',tons:200,thrust:1,jump:1,power:90,weeks:8,rooms:12,common:32,crew:medicalCrew,
+    extras:{G5:'Standard',...yachtCraft,H374:1,F46:'None',H46:0},
+    description:'M1/J1 pleasure yacht; Core 32 tons common areas.',
+    notes:'Core prints 21 dtons cargo and does not individually list High Guard’s amenities or fuel processor. ATV is on the ship’s boat. Current catalogue uses raw boat cost instead of Core’s discounted figure.'})
+);
+
 examples.push(...stockShips);
 
 export function getPublishedExampleEntries(){return examples.map(({id,name,description,book,page,design})=>({id,name,description,book,page,tons:design.inputs['Main!G4']}));}
