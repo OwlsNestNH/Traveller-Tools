@@ -27,13 +27,27 @@ const sourceText = source => {
   return [source.title || source.book || source.name, source.version, source.tab || source.sheet, source.range || source.cells || (source.pages ? 'p' + source.pages : '')].filter(Boolean).join(' · ');
 };
 const coverageText = value => typeof value === 'string' ? value : value?.label || value?.name || value?.message || value?.description || '';
+const sourceCredit = 'Based on Technetium’s MGT2 High Guard Worksheet v1.30.05.';
+const controlValue = (control, values = view.design) => Object.hasOwn(control, 'value') ? control.value : values[control.field];
+const presentBlocks = family => (family.blocks || []).filter(block => block.present ?? block.installed ?? true);
+const stageControls = stage => [...(stage.controls || []), ...(stage.families || []).flatMap(family => (family.blocks || []).flatMap(block => block.controls || []))];
+const projectionValue = row => {
+  const value = finite(row.value) ? fmt(row.value) : row.value == null ? '—' : String(row.value);
+  if (!row.unit) return value;
+  if (row.unit === 'Cr' && finite(row.value)) return money(row.value);
+  return row.unit === 'MCr' ? 'MCr ' + value : value + ' ' + unitText(row.unit);
+};
 const api = createShipApi();
 let view;
 let activeSection = 'worksheet';
 const openSections = new Set();
 const quirkChoices = new Map();
+const familyChoices = new Map();
+const familySearch = new Map();
+const blockOpen = new Map();
+const projectionOpen = new Map();
 let initialEditors = true;
-const editorStages = () => (view.catalogue.stages || []).filter(stage => (stage.controls || []).some(control => !['name','notes'].includes(control.field)));
+const editorStages = () => (view.catalogue.stages || []).filter(stage => (stage.controls || []).some(control => !['name','notes'].includes(control.field)) || (stage.families || []).length);
 
 function announce(message, error = false) {
   const box = $('notice');
@@ -63,6 +77,21 @@ function setField(field, value) {
   return safely(() => api.setField(field, value));
 }
 
+function performAction(action, choice, revision = view.draftRevision) {
+  if (!action || action.disabled) return Promise.resolve();
+  return safely(() => api.applyAction({id:action.id,...(choice !== undefined ? {choice} : {}),expectedDraftRevision:revision}));
+}
+
+function actionButton(action, fallback, id) {
+  const button = node('button', action.label || fallback); button.type = 'button'; button.id = id;
+  button.dataset.actionId = action.id;
+  button.disabled = view.busy || action.disabled === true;
+  if (action.reason) button.title = action.reason;
+  const revision = view.draftRevision;
+  button.addEventListener('click', () => performAction(action, undefined, revision));
+  return button;
+}
+
 function openSection(id, focusField) {
   const details = $('section-' + safeId(id));
   if (!details) return;
@@ -72,6 +101,12 @@ function openSection(id, focusField) {
   renderNavigation();
   details.scrollIntoView({block:'start', behavior:'auto'});
   const target = focusField ? details.querySelector('[data-field="' + CSS.escape(focusField) + '"]') : details.querySelector('summary');
+  if (target) {
+    for (let parent = target.closest('details'); parent && parent !== details; parent = parent.parentElement?.closest('details')) {
+      parent.open = true;
+      if (parent.dataset.blockKey) blockOpen.set(parent.dataset.blockKey, true);
+    }
+  }
   target?.focus({preventScroll:true});
   updateExpandButton();
 }
@@ -111,7 +146,7 @@ function inputFor(control, value, id, change, busy) {
     input = node('select');
     const choices = control.options || [];
     for (const choice of choices) {
-      const option = node('option', choice.label + (choice.disabled ? ' · unavailable' : ''));
+      const option = node('option', choice.label + (choice.disabled ? ' · ' + (choice.reason || 'unavailable') : ''));
       option.value = String(choice.value);
       option.disabled = choice.disabled === true;
       if (choice.reason) option.title = choice.reason;
@@ -154,21 +189,26 @@ function inputFor(control, value, id, change, busy) {
   }
   input.id = id;
   input.dataset.field = control.field;
-  input.disabled = busy === true || control.disabled === true || control.readOnly === true;
+  input.disabled = busy === true || control.disabled === true || (control.readOnly === true && ['select','checkbox'].includes(control.type));
+  if (control.readOnly) {
+    input.setAttribute('aria-readonly', 'true');
+    if ('readOnly' in input) input.readOnly = true;
+  }
   return input;
 }
 
 function fieldControl(control, value, prefix, change, busy) {
   const box = node('div', undefined, 'field');
   const id = prefix + '-' + safeId(control.field);
-  const input = inputFor(control, value, id, change, busy);
+  const input = inputFor(control, value, id, next => { if (!control.readOnly) change(next); }, busy);
   const label = node('label', undefined, control.type === 'checkbox' ? 'checkbox-label' : '');
   label.htmlFor = id;
   const title = node('span', control.label);
   if (control.unit) title.append(node('span', ' (' + unitText(control.unit) + ')', 'unit'));
+  if (control.mode) title.append(node('span', control.mode === 'automatic' ? 'Automatic' : control.mode === 'manual' ? 'Manual' : control.mode, 'field-mode'));
   if (control.type === 'checkbox') label.append(input, title); else label.append(title, input);
   box.append(label);
-  const helpParts = [control.help];
+  const helpParts = [control.help, control.reason];
   const selected = (control.options || []).find(option => option.value === value);
   if (selected?.reason) helpParts.push(selected.reason);
   const help = helpParts.filter(Boolean).join(' ');
@@ -176,6 +216,18 @@ function fieldControl(control, value, prefix, change, busy) {
     const note = node('p', help, 'help'); note.id = id + '-help';
     input.setAttribute('aria-describedby', note.id); box.append(note);
   }
+  const actions = node('div', undefined, 'field-actions');
+  if (control.overrideAction) actions.append(actionButton(control.overrideAction, 'Override', id + '-override'));
+  if (control.resetAction) {
+    const reset=actionButton(control.resetAction, 'Use worksheet default', id + '-reset');
+    reset.setAttribute('aria-label',reset.textContent);
+    if (!reset.title) reset.title=reset.textContent;
+    reset.textContent='Auto';
+    actions.append(reset);
+  }
+  if (actions.childElementCount) { box.classList.add('has-actions'); box.append(actions); }
+  const actionReasons = [...new Set([control.overrideAction?.reason,control.resetAction?.reason].filter(Boolean))];
+  if (actionReasons.length) box.append(node('p',actionReasons.join(' '),'help'));
   const source = sourceText(control.source);
   if (source) box.append(node('span', source, 'source'));
   return box;
@@ -190,15 +242,15 @@ function recordsControl(control, stage) {
   const add = node('button', control.addLabel || 'Add item'); add.type = 'button';
   add.id = titleId + '-add';
   add.setAttribute('aria-label', 'Add item to ' + control.label);
-  add.disabled = view.busy || control.disabled === true || (finite(control.maxItems) && (view.design[control.field] || []).length >= control.maxItems);
+  add.disabled = view.busy || control.disabled === true || control.readOnly === true || (finite(control.maxItems) && (controlValue(control) || []).length >= control.maxItems);
   add.addEventListener('click', () => {
-    const rows = clone(view.design[control.field] || []);
+    const rows = clone(controlValue(control) || []);
     rows.push(clone(control.defaultItem || {}));
     setField(control.field, rows);
   });
   heading.append(title, add); box.append(heading);
   if (control.help) box.append(node('p', control.help, 'help'));
-  const records = view.design[control.field] || [];
+  const records = controlValue(control) || [];
   if (!records.length) box.append(node('p', 'No items added.', 'records-empty'));
   else {
     const table = node('table', undefined, 'records-table');
@@ -214,12 +266,13 @@ function recordsControl(control, stage) {
       for (const column of control.columns || []) {
         const cell = node('td');
         const id = titleId + '-' + index + '-' + safeId(column.field);
-        const input = inputFor(column, record[column.field], id, next => {
-          const rows = clone(view.design[control.field] || []);
+        const input = inputFor(column, controlValue(column, record), id, next => {
+          if (control.readOnly || column.readOnly) return;
+          const rows = clone(controlValue(control) || []);
           if (!rows[index]) return;
           rows[index][column.field] = next;
           setField(control.field, rows);
-        }, view.busy);
+        }, view.busy || control.readOnly || control.disabled);
         input.dataset.parentField = control.field;
         const label = node('label'); label.htmlFor = id;
         label.append(node('span', column.label + (column.unit ? ' (' + unitText(column.unit) + ')' : ''), 'record-label'), input);
@@ -232,10 +285,10 @@ function recordsControl(control, stage) {
       }
       const action = node('td');
       const remove = node('button', 'Remove', 'remove-record'); remove.type = 'button'; remove.id = titleId + '-' + index + '-remove';
-      remove.disabled = view.busy;
+      remove.disabled = view.busy || control.disabled === true || control.readOnly === true;
       remove.setAttribute('aria-label', 'Remove item ' + (index + 1) + ' from ' + control.label);
       remove.addEventListener('click', () => {
-        const rows = clone(view.design[control.field] || []); rows.splice(index, 1);
+        const rows = clone(controlValue(control) || []); rows.splice(index, 1);
         setField(control.field, rows);
       });
       action.append(remove); row.append(action); body.append(row);
@@ -252,7 +305,7 @@ function quirksControl(control, stage) {
   const heading = node('h3', control.label); heading.id = prefix + '-title';
   box.setAttribute('aria-labelledby', heading.id); box.append(heading);
   if (control.help) box.append(node('p', control.help, 'help'));
-  const selected = view.design[control.field] || [];
+  const selected = controlValue(control) || [];
   const options = control.options || [];
   const row = node('div', undefined, 'quirk-picker');
   const label = node('label', 'Choose a quirk'); label.htmlFor = prefix + '-picker';
@@ -266,7 +319,7 @@ function quirksControl(control, stage) {
   }
   const priorChoice = quirkChoices.get(control.field);
   picker.value = options.some(choice => String(choice.value) === priorChoice && !selected.includes(choice.value) && !choice.disabled) ? priorChoice : '';
-  picker.disabled = view.busy || control.disabled === true;
+  picker.disabled = view.busy || control.disabled === true || control.readOnly === true;
   label.append(picker);
   const add = node('button', 'Add quirk'); add.id = prefix + '-add'; add.type = 'button';
   add.disabled = view.busy || !picker.value;
@@ -274,12 +327,12 @@ function quirksControl(control, stage) {
   function showChoice() {
     const choice = options.find(choice => String(choice.value) === picker.value);
     explanation.textContent = choice?.help || choice?.reason || '';
-    add.disabled = view.busy || !choice || selected.includes(choice.value) || choice.disabled === true;
+    add.disabled = view.busy || control.disabled === true || control.readOnly === true || !choice || selected.includes(choice.value) || choice.disabled === true;
   }
   picker.addEventListener('change', () => { quirkChoices.set(control.field, picker.value); showChoice(); });
   add.addEventListener('click', () => {
     const choice = options.find(choice => String(choice.value) === picker.value);
-    const current = view.design[control.field] || [];
+    const current = controlValue(control) || [];
     if (!choice || current.includes(choice.value) || choice.disabled) return;
     quirkChoices.delete(control.field);
     setField(control.field, [...current, choice.value]);
@@ -295,14 +348,115 @@ function quirksControl(control, stage) {
       if (choice?.help) text.append(node('p', choice.help, 'help'));
       const source = sourceText(choice?.source); if (source) text.append(node('span', source, 'source'));
       const remove = node('button', 'Remove'); remove.type = 'button'; remove.id = prefix + '-' + index + '-remove';
-      remove.disabled = view.busy; remove.setAttribute('aria-label', 'Remove quirk: ' + (choice?.label || id));
-      remove.addEventListener('click', () => setField(control.field, (view.design[control.field] || []).filter(value => value !== id)));
+      remove.disabled = view.busy || control.disabled === true || control.readOnly === true; remove.setAttribute('aria-label', 'Remove quirk: ' + (choice?.label || id));
+      remove.addEventListener('click', () => setField(control.field, (controlValue(control) || []).filter(value => value !== id)));
       item.append(text, remove); list.append(item);
     });
     box.append(list);
   }
   const source = sourceText(control.source); if (source) box.append(node('span', source, 'source'));
   return box;
+}
+
+function renderControl(control, stage, prefix = 'field-' + safeId(stage.id)) {
+  if (control.type === 'records') return recordsControl(control, stage);
+  if (control.type === 'quirks') return quirksControl(control, stage);
+  return fieldControl(control, controlValue(control), prefix, value => setField(control.field, value), view.busy);
+}
+
+function familyControl(family, stage) {
+  const key = stage.id + ':' + family.id;
+  const prefix = 'family-' + safeId(stage.id) + '-' + safeId(family.id);
+  const section = node('section', undefined, 'installation-family'); section.dataset.familyId = family.id;
+  const title = node('h3', family.name || family.label || family.id); title.id = prefix + '-title';
+  section.setAttribute('aria-labelledby', title.id);
+  const header = node('div', undefined, 'family-heading'); header.append(title); section.append(header);
+  if (family.help || family.description) section.append(node('p', family.help || family.description, 'help'));
+  const action = family.addAction;
+  if (action) {
+    if (Array.isArray(action.options)) {
+      const choices = action.options;
+      const pickerRow = node('div', undefined, 'family-picker');
+      const label = node('label', 'Choose an option'); label.htmlFor = prefix + '-picker';
+      const picker = node('select'); picker.id = label.htmlFor; picker.setAttribute('aria-label', 'Choose an option for ' + (family.name || family.id));
+      picker.disabled = view.busy || action.disabled === true;
+      const explanation = node('p', '', 'help family-help'); explanation.id = prefix + '-help'; picker.setAttribute('aria-describedby', explanation.id);
+      const add = node('button', action.label || 'Add option'); add.id = prefix + '-add'; add.type = 'button'; add.dataset.actionId = action.id;
+      add.setAttribute('aria-label', (action.label || 'Add option') + ' to ' + (family.name || family.id));
+      const revision = view.draftRevision;
+      const selectedChoice = () => picker.selectedIndex > 0 ? choices.find(choice => String(choice.value) === picker.value) : undefined;
+      function describeChoice() {
+        const selected = selectedChoice();
+        explanation.textContent = [action.reason, selected?.reason || selected?.help].filter(Boolean).join(' ');
+        add.disabled = view.busy || action.disabled === true || !selected || selected.disabled === true;
+      }
+      function populateChoices(query = '') {
+        picker.replaceChildren();
+        const placeholder = node('option', choices.length ? 'Choose an option to add' : 'No options available'); placeholder.value = ''; picker.append(placeholder);
+        const prior = familyChoices.get(key);
+        const term = query.trim().toLocaleLowerCase();
+        for (const choice of choices) {
+          if (term && !String(choice.label).toLocaleLowerCase().includes(term) && String(choice.value) !== String(prior)) continue;
+          const option = node('option', choice.label + (choice.disabled ? ' · ' + (choice.reason || 'unavailable') : ''));
+          option.value = String(choice.value); option.disabled = choice.disabled === true;
+          if (choice.reason) option.title = choice.reason;
+          picker.append(option);
+        }
+        picker.value = choices.some(choice => String(choice.value) === String(prior)) ? String(prior) : '';
+        describeChoice();
+      }
+      if (choices.length > 12) {
+        const searchLabel = node('label', 'Find an option'); searchLabel.htmlFor = prefix + '-search';
+        const search = node('input'); search.type = 'search'; search.id = searchLabel.htmlFor;
+        search.setAttribute('aria-label', 'Find an option for ' + (family.name || family.id));
+        search.value = familySearch.get(key) || ''; search.disabled = view.busy || action.disabled === true;
+        search.addEventListener('input', () => { familySearch.set(key, search.value); populateChoices(search.value); });
+        searchLabel.append(search); pickerRow.append(searchLabel);
+      }
+      picker.addEventListener('change', () => { familyChoices.set(key, selectedChoice()?.value); describeChoice(); });
+      add.addEventListener('click', () => {
+        const choice = selectedChoice();
+        if (choice && !choice.disabled) performAction(action, choice.value, revision);
+      });
+      label.append(picker); pickerRow.append(label, add); section.append(pickerRow, explanation);
+      populateChoices(familySearch.get(key) || '');
+    } else {
+      const add = actionButton(action, 'Add option', prefix + '-add');
+      add.setAttribute('aria-label', (action.label || 'Add option') + ' to ' + (family.name || family.id)); header.append(add);
+      if (action.reason) section.append(node('p', action.reason, 'help'));
+    }
+  }
+  const blocks = presentBlocks(family);
+  if (!blocks.length) section.append(node('p', family.emptyLabel || 'No options installed.', 'records-empty'));
+  for (const block of blocks) {
+    const blockKey = key + ':' + block.id;
+    const blockId = prefix + '-' + safeId(block.id);
+    const details = node('details', undefined, 'installation-block'); details.id = blockId;
+    details.dataset.blockId = block.id; details.dataset.blockKey = blockKey;
+    details.open = blockOpen.has(blockKey) ? blockOpen.get(blockKey) : true;
+    details.addEventListener('toggle', () => { if (details.isConnected) blockOpen.set(blockKey, details.open); });
+    const heading = node('summary'); heading.append(node('strong', block.label || block.id));
+    if (block.summary?.length) heading.append(node('span', block.summary.map(row => typeof row === 'string' ? row : row.label + ': ' + projectionValue(row)).join(' · '), 'installation-summary'));
+    if (block.status && !['valid','checked','installed'].includes(block.status)) heading.append(node('span', {invalid:'Needs attention',incompatible:'Incompatible',incomplete:'Incomplete',review:'Review needed'}[block.status] || block.status, 'installation-status'));
+    details.append(heading);
+    const body = node('div', undefined, 'installation-body');
+    if (block.help || block.reason) body.append(node('p', [block.help,block.reason].filter(Boolean).join(' '), 'help'));
+    const controls = node('div', undefined, 'fields-grid');
+    for (const control of block.controls || []) {
+      if (!control.hidden) controls.append(renderControl(control, {...stage,id:stage.id + '-' + family.id + '-' + block.id}, blockId));
+    }
+    body.append(controls);
+    if (block.removeAction) {
+      const remove = actionButton(block.removeAction, 'Remove option', blockId + '-remove');
+      remove.setAttribute('aria-label', (block.removeAction.label || 'Remove option') + ': ' + (block.label || block.id));
+      const actions = node('div', undefined, 'installation-actions'); actions.append(remove); body.append(actions);
+      if (block.removeAction.reason) body.append(node('p', block.removeAction.reason, 'help'));
+    }
+    const source = sourceText(block.source); if (source) body.append(node('span', source, 'source'));
+    details.append(body); section.append(details);
+  }
+  const source = sourceText(family.source); if (source) section.append(node('span', source, 'source'));
+  return section;
 }
 
 function renderEditors() {
@@ -322,12 +476,12 @@ function renderEditors() {
     if (stage.description) body.append(node('p', stage.description, 'stage-description'));
     const fields = node('div', undefined, 'fields-grid');
     for (const control of stage.controls || []) {
-      if (['name','notes'].includes(control.field)) continue;
-      if (control.type === 'records') fields.append(recordsControl(control, stage));
-      else if (control.type === 'quirks') fields.append(quirksControl(control, stage));
-      else fields.append(fieldControl(control, view.design[control.field], 'field-' + safeId(stage.id), value => setField(control.field, value), view.busy));
+      if (control.hidden || ['name','notes'].includes(control.field)) continue;
+      fields.append(renderControl(control, stage));
     }
-    body.append(fields); details.append(body); target.append(details);
+    if (fields.childElementCount) body.append(fields);
+    for (const family of stage.families || []) body.append(familyControl(family, stage));
+    details.append(body); target.append(details);
   }
   updateExpandButton();
 }
@@ -379,6 +533,7 @@ function metric(label, value, negative = false) {
 
 function renderTotals() {
   const totals = view.evaluation.totals || {};
+  const ratePrefix = finite(view.design.ratePeriodDays) && view.design.ratePeriodDays !== 30 ? fmt(view.design.ratePeriodDays) + '-day rate-period' : 'Monthly';
   const strip = $('compact-summary'); strip.replaceChildren();
   for (const [label, value, negative] of [
     ['Hull', fmt(totals.tonnage) + ' dT', false],
@@ -404,14 +559,33 @@ function renderTotals() {
     ['Hull points', fmt(totals.hullPoints), false],
     ['Sensor DM', fmt(totals.sensorDM), false],
     ['Required tech level', fmt(totals.requiredTechLevel), false],
-    ['Monthly maintenance', money(totals.maintenanceCr), false],
-    ['Monthly mortgage', money(totals.monthlyMortgageCr), false],
+    [ratePrefix + ' maintenance', money(totals.maintenanceCr), false],
+    [ratePrefix + ' mortgage', money(totals.monthlyMortgageCr), false],
   ]) dl.append(metric(label, value, negative));
   const dmNames = {brokerDM:'Broker',pilotDM:'Pilot',repairDM:'Repair attempts',stewardDM:'Steward'};
   for (const [key,value] of Object.entries(view.evaluation.quirks?.modifiers || {})) {
     if (dmNames[key] && value) dl.append(metric(dmNames[key] + ' quirk DM', (value > 0 ? '+' : '') + fmt(value)));
   }
   target.append(dl);
+  const projection = view.evaluation.summaryProjection;
+  if (projection) {
+    const labels = new Set([...dl.querySelectorAll('dt')].map(term => term.textContent.toLocaleLowerCase()));
+    for (const row of projection.ratings || []) {
+      if (!labels.has(String(row.label).toLocaleLowerCase())) dl.append(metric(row.label, projectionValue(row)));
+    }
+    for (const group of projection.groups || []) {
+      if (!group.rows?.length && !group.note) continue;
+      const details = node('details', undefined, 'projection-group'); details.dataset.projectionGroup = group.id;
+      details.open = projectionOpen.get(group.id) === true;
+      details.append(node('summary', group.title || group.id));
+      const values = node('dl', undefined, 'metrics');
+      for (const row of group.rows || []) values.append(metric(row.label, projectionValue(row)));
+      details.append(values);
+      if (group.note) details.append(node('p', group.note, 'help'));
+      details.addEventListener('toggle', () => { if (details.isConnected) projectionOpen.set(group.id, details.open); });
+      target.append(details);
+    }
+  }
   const status = $('design-status');
   status.textContent = {checked:'Checks passed',review:'Review needed',invalid:'Needs attention'}[view.evaluation.status] || 'Unresolved';
   status.className = 'tag ' + (['checked','review','invalid'].includes(view.evaluation.status) ? view.evaluation.status : 'review');
@@ -434,7 +608,7 @@ function renderLifeSupport(totals) {
     metric('Cargo overflow', fmt(totals.lssCargoUnits) + ' units · ' + fmt(totals.lssCargoTons) + ' dT'),
     metric('Daily use', fmt(totals.lssDailyUse) + ' units/day'),
     metric('Endurance', endurance),
-    metric('Retail stock value', money(totals.lssStockValueCr)),
+    metric(finite(view.design.lssUnitPriceCr) ? 'Stores value at Cr ' + fmt(view.design.lssUnitPriceCr) + '/LSS' : 'Retail stock value', money(totals.lssStockValueCr)),
   );
   target.append(list, node('p', 'Endurance uses the current crew and passenger complement. Supply stock value is separate from ship construction cost.', 'help'), node('span', 'Cluster Truck, p14', 'source'));
 }
@@ -453,7 +627,7 @@ function renderIssues() {
       const lead = node('span', severity === 'error' ? 'Error: ' : severity === 'warning' ? 'Review: ' : 'Note: ', 'sr-only'); message.prepend(lead);
       row.append(message);
       const source = sourceText(item.source); if (source) row.append(node('span', source, 'source'));
-      const stage = (view.catalogue.stages || []).find(stage => stage.id === item.section || (stage.controls || []).some(control => control.field === item.field));
+      const stage = (view.catalogue.stages || []).find(stage => stage.id === item.section || stageControls(stage).some(control => control.field === item.field));
       if (stage) {
         const button = node('button', 'Open ' + sectionName(stage)); button.type = 'button';
         button.addEventListener('click', () => openSection(stage.id, item.field)); row.append(button);
@@ -463,15 +637,18 @@ function renderIssues() {
     target.append(list);
   }
   const content = $('coverage-content'); content.replaceChildren();
+  content.append(node('p', sourceCredit, 'source-credit'));
   const source = sourceText(view.catalogue.source);
   if (source) content.append(node('p', source, 'source'));
+  content.append(node('p', 'The web interface and calculation adaptation are maintained by Traveller Tools. Documented rules corrections belong to this adaptation; the source workbook is unchanged.'));
   content.append(node('p', 'This alpha checks the implemented construction options. A passed check is not a certification of every High Guard rule or design.'));
   const coverage = view.evaluation.coverage || view.catalogue.coverage || {};
-  for (const [heading, values] of [['Implemented', coverage.implemented], ['Not yet implemented', coverage.notImplemented]]) {
+  for (const [heading, values] of [['Implemented', coverage.implemented || coverage.covered], ['Not yet implemented', coverage.notImplemented]]) {
     if (!Array.isArray(values) || !values.length) continue;
     content.append(node('h3', heading));
     const list = node('ul'); for (const value of values) { const text = coverageText(value); if (text) list.append(node('li', text)); } content.append(list);
   }
+  for (const value of coverage.notes || []) { const text = coverageText(value); if (text) content.append(node('p', text)); }
 }
 
 function populateSelect(select, items, placeholder, selected, name) {
@@ -483,20 +660,34 @@ function populateSelect(select, items, placeholder, selected, name) {
 function renderPrintSheet() {
   const {design, catalogue, evaluation} = view;
   const totals = evaluation.totals || {};
-  const controls = (catalogue.stages || []).flatMap(stage => stage.controls || []);
+  const projection = evaluation.summaryProjection;
+  const controls = (catalogue.stages || []).flatMap(stageControls);
   const label = (field, value = design[field]) => controls.find(control => control.field === field)?.options?.find(option => option.value === value)?.label || String(value ?? '—');
+  const sourceValue = (sourceField, legacyField) => {
+    const control = controls.find(item => item.field === sourceField);
+    return control ? controlValue(control,design) : design[legacyField];
+  };
   const sheet = $('print-sheet'); sheet.replaceChildren();
   const header = node('header', undefined, 'print-header');
   header.append(node('p', 'TRAVELLER · SHIP RECORD', 'print-eyebrow'), node('h1', design.name || 'Untitled ship'));
   const status = {checked:'Checked within implemented alpha rules',review:'Review required — see checks',invalid:'Incomplete or invalid — see checks'}[evaluation.status] || 'Unresolved construction';
-  header.append(node('p', label('configuration') + ' · ' + fmt(totals.tonnage) + ' dTons · TL ceiling ' + fmt(design.techLevel) + ' · ' + status, 'print-subtitle'));
+  const configuration=sourceValue('Main!G5','configuration'), techLevel=sourceValue('Main!D4','techLevel');
+  header.append(node('p', [configuration === undefined ? '' : String(configuration),fmt(totals.tonnage) + ' dTons',finite(techLevel) ? 'TL ceiling ' + fmt(techLevel) : '',status].filter(Boolean).join(' · '), 'print-subtitle'));
+  const ratePrefix=finite(design.ratePeriodDays)&&design.ratePeriodDays!==30 ? fmt(design.ratePeriodDays)+'-day rate-period' : 'Monthly';
+  header.append(node('p','Ship price MCr ' + mcr(totals.costCr) + ' · ' + ratePrefix + ' maintenance ' + money(totals.maintenanceCr) + ' · ' + ratePrefix + ' mortgage ' + money(totals.monthlyMortgageCr),'print-facts'));
+  header.append(node('p','Power ' + fmt(totals.powerGenerated) + ' generated / ' + fmt(totals.powerRequired) + ' required / ' + fmt(totals.powerRemaining) + ' remaining · Fuel ' + fmt(totals.fuelTons) + ' dT · Construction ' + fmt(totals.usedTons) + ' dT','print-facts'));
   sheet.append(header);
   const ratings = node('dl', undefined, 'print-ratings');
-  for (const [name, value] of [
+  const ratingValues = projection ? (projection.ratings || []).map(row => [row.label,projectionValue(row)]) : [
     ['Thrust',fmt(design.manoeuvre)],['Jump',fmt(design.jump)],['Armour',fmt(design.armourPoints)],['Hull',fmt(totals.hullPoints)],
     ['Cargo',fmt(totals.cargoTons) + ' dT'],['Sensor DM',fmt(totals.sensorDM)],['Crew',fmt(totals.crewCount)],['Required TL',fmt(totals.requiredTechLevel)],
-  ]) { const cell = node('div'); cell.append(node('dt', name), node('dd', value)); ratings.append(cell); }
-  sheet.append(ratings);
+  ];
+  if (projection) {
+    const included=new Set(ratingValues.map(([name])=>name.toLocaleLowerCase()));
+    for(const [name,value] of [['Hull',fmt(totals.hullPoints)],['Cargo',fmt(totals.cargoTons)+' dT'],['Sensor DM',fmt(totals.sensorDM)],['Crew',fmt(totals.crewCount)],['Required TL',fmt(totals.requiredTechLevel)]]) if(!included.has(name.toLocaleLowerCase())) ratingValues.push([name,value]);
+  }
+  for (const [name, value] of ratingValues) { const cell = node('div'); cell.append(node('dt', name), node('dd', value)); ratings.append(cell); }
+  if (ratings.childElementCount) sheet.append(ratings);
   const panel = title => { const box = node('section', undefined, 'print-panel'); box.append(node('h2', title)); return box; };
   const rows = values => {
     const list = node('dl', undefined, 'print-metrics');
@@ -504,6 +695,15 @@ function renderPrintSheet() {
     return list;
   };
   const overview = node('div', undefined, 'print-grid');
+  if (projection) {
+    for (const group of projection.groups || []) {
+      if (!group.rows?.length && !group.note) continue;
+      const section = panel(group.title || group.id); section.dataset.projectionGroup = group.id;
+      section.append(rows((group.rows || []).map(row => [row.label,projectionValue(row)])));
+      if (group.note) section.append(node('p',group.note,'print-small'));
+      overview.append(section);
+    }
+  } else {
   const systems = panel('Flight & systems');
   systems.append(rows([
     ['Computer',label('computer')],['Sensors',label('sensors')],['Power',fmt(totals.powerGenerated) + ' generated / ' + fmt(totals.powerRequired) + ' required'],
@@ -516,30 +716,40 @@ function renderPrintSheet() {
     ['Crew payroll',money(totals.monthlySalaryCr)],['Assigned-crew support',money(totals.monthlyLifeSupportCr)],['Budgeted jump fuel',money(totals.monthlyJumpFuelCr)],
     ['Monthly budget',money(totals.monthlyOperatingCr)],
   ]),node('p','Operating budget excludes port fees, reactor fuel purchases and unassigned passenger costs.','print-small'));
-  overview.append(systems,finances); sheet.append(overview);
+  overview.append(systems,finances);
+  }
+  if (overview.childElementCount) sheet.append(overview);
   const suppliesAndQuirks = node('div', undefined, 'print-grid');
   const supplies = panel('Life support supplies');
   const endurance = finite(totals.lssEnduranceDays) ? fmt(totals.lssEnduranceDays) + ' days' : totals.lssDailyUse === 0 ? 'No occupants counted' : 'Unresolved';
   supplies.append(rows([
     ['Carried / internal capacity',fmt(totals.lssCarried) + ' / ' + fmt(totals.lssInternalCapacity) + ' LSS'],
     ['Internal stores',fmt(totals.lssInternalUnits) + ' LSS'],['Cargo stores',fmt(totals.lssCargoUnits) + ' LSS · ' + fmt(totals.lssCargoTons) + ' dT'],
-    ['Consumption',fmt(totals.lssDailyUse) + ' LSS/day'],['Endurance',endurance],['Retail stock value',money(totals.lssStockValueCr)],
+    ['Consumption',fmt(totals.lssDailyUse) + ' LSS/day'],['Endurance',endurance],[finite(design.lssUnitPriceCr) ? 'Stores value at Cr ' + fmt(design.lssUnitPriceCr) + '/LSS' : 'Retail stock value',money(totals.lssStockValueCr)],
   ]),node('p','Current crew and additional passengers determine endurance. LSS stock value is separate from construction cost. Cluster Truck p14.','print-small'));
   const quirks = panel('Ship quirks');
-  const quirkOptions = controls.find(control => control.type === 'quirks')?.options || [];
+  const quirkControl = controls.find(control => control.type === 'quirks');
+  const quirkOptions = quirkControl?.options || [];
+  const selectedQuirks = quirkControl ? controlValue(quirkControl) || [] : design.quirks || [];
   const quirkList = node('ul', undefined, 'print-quirks');
-  for (const id of design.quirks || []) {
+  for (const id of selectedQuirks) {
     const quirk = quirkOptions.find(option => option.value === id);
     const item = node('li'); item.append(node('strong',quirk?.label || id));
     if (quirk?.help) item.append(node('span',quirk.help));
     quirkList.append(item);
   }
-  if (!(design.quirks || []).length) quirks.append(node('p','No quirks selected.','print-small')); else quirks.append(quirkList);
+  if (!selectedQuirks.length) quirks.append(node('p','No quirks selected.','print-small')); else quirks.append(quirkList);
   const dmNames = {brokerDM:'Broker',pilotDM:'Pilot',repairDM:'Repair attempts',stewardDM:'Steward'};
   const modifiers = Object.entries(evaluation.quirks?.modifiers || {}).filter(([key,value]) => dmNames[key] && value);
   if (modifiers.length) quirks.append(node('p','Check adjustments: ' + modifiers.map(([key,value]) => dmNames[key] + ' DM' + (value > 0 ? '+' : '') + fmt(value)).join('; ') + '.','print-small'));
   quirks.append(node('p','Sensor DM above includes sensor quirks. Core Rulebook Update 2022 p188.','print-small'));
-  suppliesAndQuirks.append(supplies,quirks); sheet.append(suppliesAndQuirks);
+  if (selectedQuirks.length || modifiers.length) suppliesAndQuirks.append(supplies,quirks);
+  else {
+    supplies.classList.add('print-wide');
+    supplies.append(node('p','No quirks selected.','print-small'));
+    suppliesAndQuirks.append(supplies);
+  }
+  sheet.append(suppliesAndQuirks);
 
   const construction = panel('Construction');
   const ledger = node('table',undefined,'print-ledger');
@@ -559,15 +769,21 @@ function renderPrintSheet() {
 
   const crew = panel('Crew assignments');
   const crewControl = controls.find(control => control.field === 'crew');
+  const crewValues = crewControl ? controlValue(crewControl) : design.crew;
   const roleLabel = (field,value) => crewControl?.columns?.find(column => column.field === field)?.options?.find(option => option.value === value)?.label || String(value ?? '—');
-  if ((design.crew || []).length) {
+  const roleChoices=controls.find(control=>control.field==='additionalDuties')?.columns?.find(column=>column.field==='role')?.options||[];
+  const complement=Array.isArray(evaluation.complement) ? evaluation.complement.filter(row=>row.count!==0).map(row=>({role:row.sourceRoleLabel||row.roles?.map(role=>roleChoices.find(choice=>choice.value===role)?.label||role).join(', ')||row.kind,quantity:row.count,accommodation:row.accommodationChoice||row.state,additional:(row.roles||[]).slice(1).map(role=>roleChoices.find(choice=>choice.value===role)?.label||role)})) : undefined;
+  const assignments=complement || (crewValues||[]).map(record=>({role:roleLabel('role',record.role),quantity:record.quantity,accommodation:roleLabel('accommodation',record.accommodation)}));
+  if (assignments.length) {
     const table = node('table',undefined,'print-crew'); const thead = node('thead'), headings = node('tr');
     for (const title of ['Role','People','Accommodation']) { const th=node('th',title); th.scope='col'; headings.append(th); }
     thead.append(headings); table.append(thead); const tbody=node('tbody');
-    for (const record of design.crew) { const row=node('tr'); row.append(node('td',roleLabel('role',record.role)),node('td',fmt(record.quantity)),node('td',roleLabel('accommodation',record.accommodation))); tbody.append(row); }
+    for (const record of assignments) { const row=node('tr'); row.append(node('td',record.role+(record.additional?.length ? ' · '+record.additional.join(', ') : '')),node('td',fmt(record.quantity)),node('td',record.accommodation)); tbody.append(row); }
     table.append(tbody); crew.append(table);
   } else crew.append(node('p','No crew assigned.','print-small'));
-  sheet.append(crew);
+  const crewProjection=sheet.querySelector('[data-projection-group="crew"]');
+  if (crewProjection && assignments.length) crewProjection.append(crew.querySelector('table'));
+  else if (complement || Array.isArray(crewValues)) sheet.append(crew);
   if (design.notes) { const notes=panel('Design notes'); notes.append(node('p',design.notes,'print-notes')); sheet.append(notes); }
   if ((evaluation.diagnostics || []).length) {
     const checks=panel('Checks & referee decisions'), list=node('ul',undefined,'print-checks');
@@ -576,10 +792,10 @@ function renderPrintSheet() {
   }
   const scope=node('footer',undefined,'print-scope');
   const coverage = evaluation.coverage || catalogue.coverage || {};
-  const implemented = (coverage.implemented || []).map(coverageText).filter(Boolean);
-  scope.append(node('p',sourceText(catalogue.source) + ' · Ship Builder ' + (catalogue.version || 'Alpha')),
+  const implemented = (coverage.implemented || coverage.covered || []).map(coverageText).filter(Boolean);
+  scope.append(node('p',sourceCredit + ' Ship Builder ' + (catalogue.version || 'Alpha') + '.', 'source-credit'),
     node('p','Alpha coverage: ' + (implemented[0] || 'Implemented construction rules only.') + ' A checked result is limited to the implemented rules.'),
-    node('p','Additional construction limits and source references are listed in the builder’s Scope & sources. Confirm referee choices before use.'));
+    node('p','Traveller Tools maintains the web adaptation and its rules corrections. See Scope & sources for construction limits and references. Confirm referee choices before use.'));
   sheet.append(scope);
   $('print-output').classList.add('structured-ready');
 }

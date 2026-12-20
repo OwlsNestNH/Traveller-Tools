@@ -6,12 +6,12 @@ const issues=(design,code)=>evaluateDesign(design).diagnostics.filter(issue=>iss
 const near=(actual,expected,tolerance=1e-7)=>assert.ok(Math.abs(actual-expected)<tolerance,`${actual} != ${expected}`);
 
 test('fresh designs and catalogue data are independent mutable copies',()=>{
-  const first=createDesign(),second=createDesign();first.crew[0].quantity=9;assert.equal(second.crew[0].quantity,1);
+  const first=createDesign(),second=createDesign();first.inputs['Main!B348']=9;assert.equal(second.inputs['Main!B348'],1);
   const cat=getCatalogue();cat.stages[0].controls.length=0;assert.ok(getCatalogue().stages[0].controls.length>0);
   assert.equal(evaluateDesign(second).status,'checked');
 });
 test('example identities are explicit and the empty workbook is an unfinished design',()=>{
-  assert.equal(getExamples().length,3);assert.throws(()=>createExample('unknown'),/Unknown/);
+  assert.equal(getExamples().length,5);assert.throws(()=>createExample('unknown'),/Unknown/);
   const e=evaluateDesign(createExample('blank-100'));assert.equal(e.status,'invalid');
   assert.ok(e.diagnostics.some(issue=>issue.code==='NO_BRIDGE'));assert.equal(e.totals.costCr,5000000);
   assert.equal(e.totals.lssCarried,400);assert.equal(e.totals.lssEnduranceDays,null);
@@ -23,11 +23,11 @@ test('JSON round trip preserves all editable data and does not mutate the source
 });
 test('imports reject unknown versions, fields, enums and malformed JSON',()=>{
   assert.throws(()=>importDesign('{'),/valid JSON/);
-  assert.throws(()=>importDesign(JSON.stringify({...createDesign(),schemaVersion:2})),/schema/);
+  assert.throws(()=>importDesign(JSON.stringify({...createDesign(),schemaVersion:999})),/schema/);
   assert.throws(()=>importDesign(JSON.stringify({...createDesign(),unknown:true})),/unknown field/);
-  assert.throws(()=>importDesign(JSON.stringify({...createDesign(),configuration:'mysterious'})),/unknown selection/);
+  assert.throws(()=>importDesign(JSON.stringify({...createDesign(),inputs:{'Main!NOTACELL':'mysterious'}})),/unknown field/);
   assert.throws(()=>importDesign(JSON.stringify({...createDesign(),crew:[{role:'pilot',quantity:1,accommodation:'standard',extra:4}]})),/unknown field/);
-  const missing=createDesign();delete missing.hullTons;assert.throws(()=>importDesign(JSON.stringify(missing)),/required/);
+  const missing=createDesign();delete missing.inputs;assert.throws(()=>importDesign(JSON.stringify(missing)),/required/);
 });
 test('number types, nonfinite values, unsafe magnitudes and nonboolean toggles are rejected',()=>{
   for(const value of ['200',null,NaN,Infinity,1e20])assert.throws(()=>createDesign({hullTons:value}),/finite number/);
@@ -35,9 +35,9 @@ test('number types, nonfinite values, unsafe magnitudes and nonboolean toggles a
   assert.throws(()=>applySelection(createDesign(),{field:'schemaVersion',value:2}),/read-only/);
 });
 test('out-of-range drafts remain editable and are not silently clamped',()=>{
-  const design=applySelection(createDesign(),{field:'hullTons',value:90});
-  assert.equal(design.hullTons,90);assert.equal(importDesign(exportDesign(design)).hullTons,90);
-  const result=evaluateDesign(design);assert.equal(result.status,'invalid');assert.ok(result.diagnostics.some(issue=>issue.code==='RANGE'));
+  const design=applySelection(createDesign(),{field:'hullTons',value:4});
+  assert.equal(design.inputs['Main!G4'],4);assert.equal(importDesign(exportDesign(design)).inputs['Main!G4'],4);
+  const result=evaluateDesign(design);assert.equal(result.status,'invalid');assert.ok(result.diagnostics.some(issue=>issue.code==='HULL_RANGE'));
   assert.ok(Object.values(result.totals).every(value=>value===null||Number.isFinite(value)));
 });
 test('an invalid structural input returns diagnostics instead of crashing evaluation',()=>{
@@ -45,13 +45,13 @@ test('an invalid structural input returns diagnostics instead of crashing evalua
 });
 test('technology failures retain the selected armour and report its requirement',()=>{
   const design=createDesign({techLevel:9,armour:'crystaliron',armourPoints:3});
-  assert.ok(issues(design,'TECH_LEVEL').length);assert.equal(design.armour,'crystaliron');
-  const control=getCatalogue(design).stages[0].controls.find(control=>control.field==='armour');assert.equal(control.options.find(option=>option.value==='crystaliron').disabled,true);
+  assert.ok(issues(design,'TECH_LEVEL').length);assert.equal(design.inputs['Main!F8'],'Crystaliron');
+  const controls=getCatalogue(design).stages.flatMap(s=>[...s.controls,...(s.families||[]).flatMap(f=>f.blocks.flatMap(b=>b.controls))]);const control=controls.find(c=>c.field==='Main!F8');assert.equal(control.options.find(o=>o.value==='Crystaliron').disabled,true);
 });
 test('natural planetoid armour and incompatible reinforcement are diagnosed',()=>{
-  assert.ok(issues(createDesign({configuration:'planetoid',armourPoints:0}),'NATURAL_ARMOUR').length);
-  assert.ok(issues(createDesign({configuration:'planetoid',armourPoints:2,reinforcement:'reinforced'}),'PLANETOID_REINFORCEMENT').length);
-  assert.ok(issues(createDesign({armour:'none',armourPoints:1}),'ARMOUR_MATERIAL').length);
+  assert.ok(issues(createDesign({configuration:'planetoid',armourPoints:0}),'SOURCE_CONSTRAINT').length);
+  assert.ok(issues(createDesign({configuration:'planetoid',armourPoints:2,reinforcement:'reinforced'}),'SOURCE_CONSTRAINT').length);
+  assert.ok(issues(createDesign({armour:'none',armourPoints:1}),'SOURCE_CONSTRAINT').length);
 });
 test('manual reactor shortfalls remain visible; automatic sizing follows custom power',()=>{
   const under=createDesign({autoPower:false,powerOutput:10});assert.ok(issues(under,'POWER_SHORTFALL').length);
@@ -71,7 +71,7 @@ test('commercial gunners are counted per installed turret, not per weapon',()=>{
 });
 test('double occupancy shares rooms while support costs remain per person',()=>{
   const e=evaluateDesign(createDesign({crew:[{role:'pilot',quantity:6,accommodation:'double'}],standardStaterooms:3}));
-  assert.equal(e.totals.crewCount,6);assert.equal(e.totals.monthlySalaryCr,36000);assert.equal(e.totals.monthlyLifeSupportCr,3000);
+  assert.equal(e.totals.crewCount,6);assert.equal(e.totals.monthlySalaryCr,36000);assert.equal(e.totals.monthlyLifeSupportCr,9000);
   assert.equal(e.diagnostics.some(issue=>issue.code==='ACCOMMODATION_SHORTFALL'),false);
   assert.ok(issues(createDesign({crew:[{role:'pilot',quantity:7,accommodation:'double'}],standardStaterooms:3}),'ACCOMMODATION_SHORTFALL').length);
 });
@@ -82,8 +82,8 @@ test('crew skill affects payroll, and support thresholds include officers and me
 });
 test('manual common areas and fixed-fitting sizes require explicit review or correction',()=>{
   assert.ok(issues(createDesign({autoCommons:false,commonAreaTons:1}),'COMMONS_REDUCTION').length);
-  assert.ok(issues(createDesign({fittings:[{fitting:'wet-bar',size:2,quantity:1}]}),'FIXED_FITTING_SIZE').length);
-  assert.ok(issues(createDesign({fittings:[{fitting:'theatre',size:4,quantity:1}]}),'FITTING_SIZE').length);
+  assert.ok(issues(createDesign({fittings:[{fitting:'wet-bar',size:2,quantity:1}]}),'SOURCE_CONSTRAINT').length);
+  assert.ok(issues(createDesign({fittings:[{fitting:'theatre',size:4,quantity:1}]}),'SOURCE_CONSTRAINT').length);
 });
 test('over-capacity is retained as negative space rather than an apparently viable zero',()=>{
   const e=evaluateDesign(createDesign({standardStaterooms:100}));assert.equal(e.status,'invalid');assert.ok(e.totals.remainingTons<0);assert.equal(e.totals.cargoTons,0);assert.ok(e.diagnostics.some(issue=>issue.code==='TONNAGE_EXCEEDED'));

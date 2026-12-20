@@ -9,36 +9,46 @@ const fault = (code, message) => Object.assign(new Error(message), {code});
 const ok = () => ({level:'ok',code:'ready',message:'Named designs stay in this browser. Export JSON to keep a separate backup.',canSave:true});
 const noLocks = () => ({level:'warning',code:'locks-unavailable',message:'This browser cannot coordinate safe saves between tabs. Building and JSON export still work.',canSave:false});
 const number = value => Number.isFinite(value) ? new Intl.NumberFormat('en',{maximumFractionDigits:3}).format(Object.is(value,-0) ? 0 : value) : 'Unresolved';
+const controlValue = (control, design) => Object.hasOwn(control,'value') ? control.value : design[control.field];
+const projectedValue = row => `${typeof row.value === 'number' ? number(row.value) : row.value ?? 'Unresolved'}${row.unit ? ` ${row.unit}` : ''}`;
+const presentBlocks = family => (family.blocks || []).filter(block => block.present ?? block.installed ?? true);
 
 export function formatStatblock(design, catalogue, evaluation) {
-  const t = evaluation.totals;
+  const t = evaluation.totals || {}, projection = evaluation.summaryProjection;
+  const period = Number.isFinite(design.accountingDays) ? `${number(design.accountingDays)} days` : 'month';
+  const ratePeriod = Number.isFinite(design.ratePeriodDays) && design.ratePeriodDays !== 30 ? `${number(design.ratePeriodDays)}-day rate-period` : 'Monthly';
   const lines = [design.name || 'Untitled ship', `Ship Builder ${catalogue.version || 'Alpha'}`,
     `Source: ${catalogue.source?.title || 'MGT2 High Guard Worksheet'} ${catalogue.source?.version || '1.30.05'} (${catalogue.source?.modifiedDate || '2026-11-28'})`,
     `Status: ${evaluation.status === 'checked' ? 'Checked within the implemented construction rules' : evaluation.status}`,
+    'Based on Technetium’s MGT2 High Guard Worksheet v1.30.05.',
     `Hull: ${number(t.tonnage)} dTons | Hull points: ${number(t.hullPoints)} | Required TL: ${number(t.requiredTechLevel)}`,
-    `Thrust: ${number(design.manoeuvre)} | Jump: ${number(design.jump)} | Armour: ${number(design.armourPoints)}`,
-    `Sensor DM: ${number(t.sensorDM)} (suite base ${number(t.baseSensorDM)}) | Computer processing: ${number(t.computerBandwidth)}`,
     `Construction: ${number(t.usedTons)} dTons | Remaining: ${number(t.remainingTons)} dTons | Cargo: ${number(t.cargoTons)} dTons`,
     `Cost: Cr${number(t.costCr)} | Power: ${number(t.powerGenerated)} generated / ${number(t.powerRequired)} required`,
-    `Monthly maintenance: Cr${number(t.maintenanceCr)} | Mortgage payment: Cr${number(t.monthlyMortgageCr)}`];
+    `${ratePeriod} maintenance: Cr${number(t.maintenanceCr)} | ${ratePeriod === 'Monthly' ? 'Mortgage payment' : ratePeriod + ' mortgage'}: Cr${number(t.monthlyMortgageCr)}`];
+  if (projection) {
+    if (projection.ratings?.length) lines.push(...projection.ratings.map(row => `${row.label}: ${projectedValue(row)}`));
+    for (const group of projection.groups || []) {
+      lines.push('', String(group.title || group.id || 'Systems').toUpperCase(), ...(group.rows || []).map(row => `${row.label}: ${projectedValue(row)}`));
+      if (group.note) lines.push(group.note);
+    }
+  } else lines.push(`Thrust: ${number(design.manoeuvre)} | Jump: ${number(design.jump)} | Armour: ${number(design.armourPoints)}`,
+    `Sensor DM: ${number(t.sensorDM)} (suite base ${number(t.baseSensorDM)}) | Computer processing: ${number(t.computerBandwidth)}`);
   const dmLabels = {brokerDM:'Broker',pilotDM:'Pilot',repairDM:'Repair attempts',stewardDM:'Steward'};
   const checkModifiers = Object.entries(evaluation.quirks?.modifiers || {}).filter(([key,value]) => dmLabels[key] && value);
   if (checkModifiers.length) lines.push('Quirk check modifiers: ' + checkModifiers.map(([key,value]) => `${dmLabels[key]} ${value>0?'+':''}${number(value)}`).join('; '));
-  if (Number.isFinite(t.monthlySalaryCr)) lines.push(`Crew: ${number(t.crewCount)} | Monthly payroll: Cr${number(t.monthlySalaryCr)} | Assigned-crew support: Cr${number(t.monthlyLifeSupportCr)}`);
+  if (Number.isFinite(t.monthlySalaryCr)) lines.push(`Crew: ${number(t.crewCount)} | Payroll for ${period}: Cr${number(t.monthlySalaryCr)} | Support for ${period}: Cr${number(t.monthlyLifeSupportCr)}`);
   if (Number.isFinite(t.lssCarried)) lines.push('', 'LIFE SUPPORT SUPPLIES (Cluster Truck, p. 14)',
     `Carried: ${number(t.lssCarried)} LSS | Internal capacity: ${number(t.lssInternalCapacity)} LSS`,
     `Internal stores: ${number(t.lssInternalUnits)} LSS | Cargo stores: ${number(t.lssCargoUnits)} LSS (${number(t.lssCargoTons)} dTons)`,
     `Daily consumption: ${number(t.lssDailyUse)} LSS | Endurance: ${t.lssEnduranceDays === null ? 'No occupants entered' : number(t.lssEnduranceDays) + ' days'}`,
-    `Single-unit retail stock value: Cr${number(t.lssStockValueCr)} (separate from the ship construction price)`);
+    `${Number.isFinite(design.lssUnitPriceCr) ? `Stock value at Cr${number(design.lssUnitPriceCr)}/LSS` : 'Single-unit retail stock value'}: Cr${number(t.lssStockValueCr)} (separate from the ship construction price)`);
   lines.push('', 'CONSTRUCTION');
-  for (const row of evaluation.ledger) lines.push(`${row.label}${row.detail ? ` — ${row.detail}` : ''}: ${number(row.tons)} dTons; Cr${number(row.costCr)}; ${number(row.power)} power${row.source ? ` [${row.source}]` : ''}`);
+  for (const row of evaluation.ledger || []) lines.push(`${row.label}${row.detail ? ` — ${row.detail}` : ''}: ${number(row.tons)} dTons; Cr${number(row.costCr)}; ${number(row.power)} power${row.source ? ` [${row.source}]` : ''}`);
   lines.push('', 'SELECTED INPUTS');
-  for (const stage of catalogue.stages) {
-    lines.push(stage.name);
-    for (const control of stage.controls) {
-      const value = design[control.field];
+  const appendControl = control => {
+      const value = controlValue(control,design);
       if (control.type === 'records') {
-        for (const row of value || []) lines.push(`  ${control.label}: ${(control.columns || []).map(column => `${column.label}: ${column.options?.find(option => option.value === row[column.field])?.label ?? row[column.field]}`).join('; ')}`);
+        for (const row of value || []) lines.push(`  ${control.label}: ${(control.columns || []).map(column => `${column.label}: ${column.options?.find(option => option.value === controlValue(column,row))?.label ?? controlValue(column,row)}`).join('; ')}`);
       } else if (control.type === 'quirks') {
         for (const id of value || []) {
           const quirk = control.options?.find(option => option.value === id);
@@ -47,25 +57,40 @@ export function formatStatblock(design, catalogue, evaluation) {
         if (!value?.length) lines.push(`  ${control.label}: None selected`);
       } else {
         const label = control.options?.find(option => option.value === value)?.label ?? (typeof value === 'boolean' ? (value ? 'Yes' : 'No') : value);
-        lines.push(`  ${control.label}: ${label ?? ''}${control.unit ? ` ${control.unit}` : ''}`);
+        lines.push(`  ${control.label}: ${label ?? ''}${control.unit ? ` ${control.unit}` : ''}${control.mode ? ` (${control.mode})` : ''}`);
+      }
+  };
+  for (const stage of catalogue.stages || []) {
+    lines.push(stage.name);
+    for (const control of stage.controls || []) appendControl(control);
+    for (const family of stage.families || []) {
+      for (const block of presentBlocks(family)) {
+        lines.push(`  ${block.label || family.name || block.id}`);
+        for (const control of block.controls || []) appendControl(control);
       }
     }
   }
-  if (evaluation.diagnostics.length) lines.push('', 'CHECKS', ...evaluation.diagnostics.map(item => `${item.severity.toUpperCase()}: ${item.message}${item.source ? ` [${item.source}]` : ''}`));
-  const limits = evaluation.coverage?.notImplemented || catalogue.coverage?.notImplemented || [];
+  if (evaluation.diagnostics?.length) lines.push('', 'CHECKS', ...evaluation.diagnostics.map(item => `${item.severity.toUpperCase()}: ${item.message}${item.source ? ` [${item.source}]` : ''}`));
+  const coverage = evaluation.coverage || catalogue.coverage || {};
+  const coverageText = item => typeof item === 'string' ? item : item.label || item.description || String(item);
+  const covered = coverage.implemented || coverage.covered || [];
+  if (covered.length) lines.push('', 'CONSTRUCTION SCOPE', ...covered.map(coverageText));
+  const limits = coverage.notImplemented || [];
   if (limits.length) lines.push('', 'COVERAGE LIMITS', ...limits.map(item => typeof item === 'string' ? item : item.label || item.description || String(item)));
+  if (coverage.notes?.length) lines.push('', 'SOURCE QUALIFICATIONS', ...coverage.notes.map(coverageText));
   if (design.notes) lines.push('', 'DESIGN NOTES', design.notes);
   return lines.join('\n');
 }
 
 export function createShipApi(options = {}) {
+  const rules = options.engine ?? engine;
   let storage;
   try { storage = Object.hasOwn(options,'storage') ? options.storage : globalThis.localStorage; } catch {}
   const locks = Object.hasOwn(options,'locks') ? options.locks : globalThis.navigator?.locks;
   const idFactory = options.idFactory ?? (() => globalThis.crypto.randomUUID());
   const clock = options.clock ?? (() => new Date().toISOString());
   const listeners = new Set();
-  let design = engine.createDesign();
+  let design = rules.createDesign();
   let saved = {schemaVersion:1,revision:0,designs:[]};
   let expected = null;
   let currentId = null;
@@ -84,7 +109,7 @@ export function createShipApi(options = {}) {
     for (const entry of value.designs) {
       if (!entry || typeof entry !== 'object' || Array.isArray(entry) || typeof entry.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(entry.id) || ids.has(entry.id) || typeof entry.updatedAt !== 'string' || entry.updatedAt.length > 40 || Object.keys(entry).some(key => !['id','updatedAt','design'].includes(key))) throw fault('invalid-store','A saved-design record is damaged. Existing browser data has not been changed.');
       ids.add(entry.id);
-      try { entry.design = engine.importDesign(JSON.stringify(entry.design)); }
+      try { entry.design = rules.importDesign(JSON.stringify(entry.design)); }
       catch { throw fault('invalid-store','A saved ship uses an unsupported or damaged design format. Existing browser data has not been changed.'); }
     }
     return value;
@@ -99,14 +124,14 @@ export function createShipApi(options = {}) {
   try { readStore(); } catch (error) { storageFailure(error,error.code); }
   if (status.canSave && typeof locks?.request !== 'function') status = noLocks();
   function assertIdle() { if (busy) throw fault('save-pending','A save is in progress. Wait before changing the design.'); }
-  function assertRevision(revision) { if (revision !== undefined && revision !== draftRevision) throw fault('draft-changed','The draft changed while the file was being read. Choose the file again to apply it to this draft.'); }
+  function assertRevision(revision,message='The draft changed while the file was being read. Choose the file again to apply it to this draft.') { if (revision !== undefined && revision !== draftRevision) throw fault('draft-changed',message); }
   function listSaved() { return saved.designs.map(entry => ({id:entry.id,name:entry.design.name,updatedAt:entry.updatedAt})); }
-  function getView() {
-    const catalogue = engine.getCatalogue(design), evaluation = engine.evaluateDesign(design);
-    return clone({design,catalogue,evaluation,savedDesigns:listSaved(),storageStatus:{...status,canSave:status.canSave && !busy},dirty:baseline !== JSON.stringify(design),busy,draftRevision,currentId,statblock:formatStatblock(design,catalogue,evaluation)});
+  function buildView(value,revision) {
+    const catalogue = rules.getCatalogue(value), evaluation = rules.evaluateDesign(value);
+    return clone({design:value,catalogue,evaluation,savedDesigns:listSaved(),storageStatus:{...status,canSave:status.canSave && !busy},dirty:baseline !== JSON.stringify(value),busy,draftRevision:revision,currentId,statblock:formatStatblock(value,catalogue,evaluation)});
   }
-  function emit() {
-    const view = getView();
+  function getView() { return buildView(design,draftRevision); }
+  function emit(view=getView()) {
     for (const listener of listeners) { try { listener(clone(view)); } catch (error) { globalThis.console?.error('Ship Builder view listener failed',error); } }
     return view;
   }
@@ -114,13 +139,24 @@ export function createShipApi(options = {}) {
   function setIdentity(patch) {
     assertIdle();
     if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).some(key => !['name','notes'].includes(key))) throw fault('invalid-identity','Only the ship name and design notes can be changed here.');
-    return changed(engine.importDesign(JSON.stringify({...design,...patch})));
+    return changed(rules.importDesign(JSON.stringify({...design,...patch})));
   }
-  function setField(field,value) { assertIdle(); return changed(engine.applySelection(design,{field,value})); }
+  function setField(field,value) { assertIdle(); return changed(rules.applySelection(design,{field,value})); }
+  function applyAction(command) {
+    assertIdle();
+    if (!command || typeof command !== 'object' || Array.isArray(command) || typeof command.id !== 'string' || !command.id || Object.keys(command).some(key => !['id','choice','expectedDraftRevision'].includes(key))) throw fault('invalid-action','Choose an available worksheet action.');
+    assertRevision(command.expectedDraftRevision,'The draft changed before this option could be applied. Review the current design and try again.');
+    if (typeof rules.applyAction !== 'function') throw fault('unsupported-action','This design does not support that worksheet action.');
+    const selection = {id:command.id,...(Object.hasOwn(command,'choice') ? {choice:command.choice} : {})};
+    const next = rules.applyAction(clone(design),selection);
+    const prepared = buildView(next,draftRevision+1);
+    design = next; draftRevision++;
+    return emit(prepared);
+  }
   function newDesign() {
-    assertIdle(); const next = engine.createDesign(); currentId = null; baseline = JSON.stringify(next); return changed(next);
+    assertIdle(); const next = rules.createDesign(); currentId = null; baseline = JSON.stringify(next); return changed(next);
   }
-  function loadExample(id) { assertIdle(); const next = engine.createExample(id); currentId = null; baseline = null; return changed(next); }
+  function loadExample(id) { assertIdle(); const next = rules.createExample(id); currentId = null; baseline = null; return changed(next); }
   function loadDesign(id) {
     assertIdle();
     const entry = saved.designs.find(item => item.id === id);
@@ -130,7 +166,7 @@ export function createShipApi(options = {}) {
   function importDesign(json,revision) {
     assertIdle(); assertRevision(revision);
     let next;
-    try { next = engine.importDesign(json); } catch (error) { if (error instanceof SyntaxError) throw fault('invalid-json','This is not valid Ship Builder JSON. Your draft and saved ships are unchanged.'); throw error; }
+    try { next = rules.importDesign(json); } catch (error) { if (error instanceof SyntaxError) throw fault('invalid-json','This is not valid Ship Builder JSON. Your draft and saved ships are unchanged.'); throw error; }
     currentId = null; baseline = null; return changed(next);
   }
   function refreshSaved() {
@@ -143,7 +179,7 @@ export function createShipApi(options = {}) {
     assertIdle();
     if (!status.canSave) throw fault(status.code,status.message);
     const snapshot = clone(design);
-    engine.importDesign(JSON.stringify(snapshot));
+    rules.importDesign(JSON.stringify(snapshot));
     const targetId = asNew || currentId === null ? idFactory() : currentId;
     if (typeof targetId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(targetId)) throw fault('invalid-id','Unable to create a safe saved-design identifier.');
     const wasExisting = currentId !== null && !asNew;
@@ -186,5 +222,5 @@ export function createShipApi(options = {}) {
     if (typeof listener !== 'function') throw fault('invalid-listener','A view listener must be a function.');
     listeners.add(listener); return () => listeners.delete(listener);
   }
-  return {getView,getStatblock:()=>getView().statblock,setIdentity,setField,newDesign,loadExample,loadDesign,refreshSaved,saveDesign,importDesign,exportDesign:()=>engine.exportDesign(design),listSaved,listExamples:()=>clone(engine.getExamples()),subscribe};
+  return {getView,getStatblock:()=>getView().statblock,setIdentity,setField,applyAction,newDesign,loadExample,loadDesign,refreshSaved,saveDesign,importDesign,exportDesign:()=>rules.exportDesign(design),listSaved,listExamples:()=>clone(rules.getExamples()),subscribe};
 }

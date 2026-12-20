@@ -28,3 +28,24 @@ test('frozen occupants use one tenth of an awake occupant without altering capac
 test('invalid inputs do not return plausible totals',()=>{
   for(const patch of [{hullTons:-1},{units:NaN},{units:Infinity},{awakePeople:0.5},{frozenPeople:-1},{loadMode:'guess'},{hullTons:Number.MAX_VALUE}]) assert.throws(()=>evaluateLifeSupport({hullTons:200,...patch}));
 });
+test('one canonical complement supplies the physical inventory without duplicating multi-role crew',()=>{
+  const complement=[{kind:'crew',count:2,state:'awake',roles:['pilot','astrogator']},
+    {kind:'passenger',count:4,state:'awake',passengerClass:'middle'},{kind:'passenger',count:10,state:'frozen'}];
+  const result=evaluateLifeSupport({hullTons:200,complement});
+  assert.equal(result.awakePeople,6);assert.equal(result.frozenPeople,10);assert.equal(result.dailyUse,7);
+  assert.equal(result.enduranceDays,800/7);assert.equal(result.complement.totalPeople,16);
+});
+test('stock valuation accepts a configured LSS price without changing capacity or consumption',()=>{
+  const result=evaluateLifeSupport({hullTons:25,awakePeople:2,unitPriceCr:200});
+  assert.equal(result.carried,100);assert.equal(result.enduranceDays,50);assert.equal(result.stockValueCr,20000);
+  assert.equal(result.unitPriceCr,200);
+});
+test('canonical and legacy occupancy inputs cannot be mixed or silently override one another',()=>{
+  const complement=[{kind:'crew',count:1}];
+  assert.throws(()=>evaluateLifeSupport({hullTons:100,complement,awakePeople:1}),/either complement/);
+  assert.throws(()=>evaluateLifeSupport({hullTons:100,complement,frozenPeople:0}),/either complement/);
+});
+test('legacy malformed counts and invalid prices are rejected without turning null into zero',()=>{
+  for(const patch of [{awakePeople:null},{frozenPeople:'2'},{unitPriceCr:-1},{unitPriceCr:Infinity},
+    {awakePeople:Number.MAX_SAFE_INTEGER,frozenPeople:1}]) assert.throws(()=>evaluateLifeSupport({hullTons:200,...patch}));
+});

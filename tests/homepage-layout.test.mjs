@@ -90,7 +90,7 @@ try {
   ['Launch Tool','tools/ship-builder/'],
   ['Ship Builder Changelog','changes/ship-builder.html']
  ]);
- assert.match(await ship.innerText(),/100–2,000 dTons/);
+ assert.match(await ship.innerText(),/5–2,000 dTons/);
  const sheet=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Character Sheet',exact:true})});
  assert.match(await sheet.innerText(),/No sign-in required/);
  assert.equal(await sheet.getByRole('link',{name:'Launch Traveller Character Sheet',exact:true}).getAttribute('href'),'tools/character-sheet/');

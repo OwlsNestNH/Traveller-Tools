@@ -2,14 +2,15 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ship Builder changelog — Traveller Tools</title>
 <style>body{font:16px/1.6 Arial,Helvetica,sans-serif;color:#17271b;background:#f4f6f3;margin:0}main{max-width:850px;margin:auto;padding:24px}a{color:#235e35}h1{font:italic 2rem Georgia,serif}section{background:white;border:1px solid #a6b6a9;padding:18px;margin:20px 0}li{margin:8px 0}.tag{font-weight:bold;color:#286139}footer{font-size:.9rem;margin-top:28px}</style></head>
 <body><main><nav><a href="../">Traveller Tools</a> / <a href="../tools/ship-builder/">Open Ship Builder</a></nav><h1>Ship Builder changelog</h1>
-<section><h2>December 19, 2026 · Alpha 0.1.0</h2><p class="tag">First standard-ship construction worksheet</p>
-<p>The ship builder uses the compact green-and-white layout of the alternate robot worksheet. Its interface talks to an application API; the deterministic construction engine remains independent of the browser.</p>
-<ul><li>Construction is based on MGT2 High Guard Worksheet v1.30.05, revision last modified November 28, 2026.</li>
-<li>Ordinary human ships of 100–2,000 dTons and TL8–15: hull, armour, standard drives, fusion power, fuel, bridge, computers, sensors, turrets, accommodation and selected fittings.</li>
-<li>Live dTon, power, price, cargo and operating-budget results, with visible invalid drafts and source references.</li>
-<li>Life Support Supplies follow Cluster Truck, p. 14. Internal capacity, actual load, cargo overflow and endurance are included in the final sheet.</li>
-<li>Core Rulebook spacecraft quirks can be added from a dropdown and removed individually. Definite numerical effects are applied; conditional and narrative consequences stay visible.</li>
-<li>Named browser saves, save a copy, JSON backup/import, worked examples and a printable final ship sheet.</li></ul>
-<h3>Coverage</h3><p>This release covers the stated standard construction path. Small craft, capital ships, alien and exotic construction, bays and spinal mounts, subcraft and detailed combat are outside this alpha. Custom entries carry explicit review notes; they do not certify rules the engine has not implemented.</p>
-<p>Source books, the original workbook and private campaign designs are not distributed with this tool. A checked result refers to implemented rules, not complete High Guard certification.</p></section>
+<section><h2>December 19, 2026 · Expanded construction alpha</h2><p class="tag">Full worksheet catalogue and compact construction interface</p>
+<p>Based on <strong>Technetium’s MGT2 High Guard Worksheet v1.30.05</strong>, last modified November 28, 2026. Traveller Tools maintains the web adaptation and its documented calculation corrections.</p>
+<ul><li>Ships and small craft from 5–2,000 dTons, with TL5–30 and each component’s live eligibility. All 97 source tables and 927 documented input anchors are represented.</li>
+<li>Compact collapsible installation editors, automatic values with explicit override/reset, a construction ledger and live space, power, price and operating estimates.</li>
+<li>Source options include alternate drives and power, advanced construction, alien and station profiles, weapons, ammunition, carried craft, fittings and accommodation.</li>
+<li>Direct-book corrections include Hull rounding, full basic-system jump power, inherent streamlined scoops, computer-processing requirements, crew coverage and support overhead.</li>
+<li>Life Support Supplies from Cluster Truck p14 use the actual crew and passengers. Carried stores, overflow and endurance appear on the final sheet. LSS-priced consumables can replace Core person charges without charging stock value again.</li>
+<li>Every Core spacecraft quirk can be added and removed. Named saves, copies, JSON transfer, examples and the compact printed ship sheet remain separate from the other tools.</li>
+<li>Schema-1 drafts migrate to schema 2 without silently discarding overflow records. Invalid choices remain visible for correction.</li></ul>
+<h3>Scope and evidence</h3><p>Full worksheet coverage does not certify every supplement rule or combination. The source’s remaining limitations and integration assumptions are documented in the builder’s source notes. A checked result applies to the implemented diagnostics. Custom entries and unresolved choices require review.</p>
+<p>The original workbook, source books and private campaign designs are not distributed with the tool. The future book-and-tonnage preset catalogue awaits approval of the working builder; the deckplan builder remains separate.</p></section>
 <footer>Independent fan tool. <a href="../#copyright-notice">Traveller copyright and usage notice</a>.</footer></main></body></html>

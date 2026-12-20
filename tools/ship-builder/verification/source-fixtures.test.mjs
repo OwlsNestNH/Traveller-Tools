@@ -23,20 +23,20 @@ test('independent 200-ton merchant matches tab-by-tab construction arithmetic',(
   // Hull!3, Drives!31/163, Power!6, Fuel!C12, Control!31, Computer!4/52,
   // Accommodation!5 and Commons!C3. Price: 10+4+15+3+1+.03+.1+2+.4 MCr.
   const expected={costCr:35530000,constructionCostCr:35530000,usedTons:69,cargoTons:131,
-    powerRequired:60,powerGenerated:60,normalPower:60,jumpPower:40,hullPoints:80,
+    powerRequired:60,powerGenerated:60,normalPower:60,jumpPower:60,hullPoints:80,
     requiredTechLevel:9,reactorTons:6,jumpFuelTons:20,reactorFuelTons:1,commonAreaTons:4};
   for(const [key,value] of Object.entries(expected))close(t[key],value,key);
   assert.equal(t.requiredTechLevel,9,'Required TL is selected hardware, not the configured TL12 ceiling.');
   close(t.maintenanceCr,35530000/12000,'Main!M428');
   close(t.monthlyMortgageCr,35530000/240,'Finalisation!B53');
 });
-test('independent 300-ton planetoid preserves reserved volume and jump power branch',()=>{
+test('independent 300-ton planetoid preserves reserved volume and supplies full basic systems at jump',()=>{
   const result=evaluateDesign(planetoid()),t=result.totals;
-  // Reserve60; M3; J35; plant10; fuel121; bridge20; rooms24; commons6 =279 tons.
-  // Price:1.2+6+52.5+10+1.5+5+.4+3+.6 =80.2 MCr.
-  const expected={costCr:80200000,usedTons:279,cargoTons:21,hullPoints:150,
-    normalPower:78,jumpPower:150,powerRequired:150,powerGenerated:150,
-    reactorTons:10,jumpFuelTons:120,reactorFuelTons:1,requiredTechLevel:13};
+  // Reserve60; M3; J35; plant11.2; fuel122; bridge20; rooms24; commons6 =281.2 tons.
+  // Price:1.2+6+52.5+11.2+1.5+5+.4+3+.6 =81.4 MCr.
+  const expected={costCr:81400000,usedTons:281.2,cargoTons:18.8,hullPoints:150,
+    normalPower:78,jumpPower:168,powerRequired:168,powerGenerated:168,
+    reactorTons:11.2,jumpFuelTons:120,reactorFuelTons:2,requiredTechLevel:13};
   for(const [key,value] of Object.entries(expected))close(t[key],value,key);
   assert.equal(line(result,'configuration').tons,60);
   assert.equal(line(result,'jump').tons,35);
@@ -44,13 +44,13 @@ test('independent 300-ton planetoid preserves reserved volume and jump power bra
 });
 test('ownership and ship shares reduce principal after price adjustment, not maintenance',()=>{
   const ordinary=evaluateDesign(planetoid({ownershipPercent:25,shipShares:2})).totals;
-  close(ordinary.financedPrincipalCr,58150000,'80.2m ×75% −2m');
-  close(ordinary.monthlyMortgageCr,58150000/240,'Mortgage');
-  close(ordinary.maintenanceCr,80200000/12000,'Maintenance is independent of financing');
+  close(ordinary.financedPrincipalCr,59050000,'81.4m ×75% −2m');
+  close(ordinary.monthlyMortgageCr,59050000/240,'Mortgage');
+  close(ordinary.maintenanceCr,81400000/12000,'Maintenance is independent of financing');
   const discounted=evaluateDesign(planetoid({ownershipPercent:25,shipShares:2,designType:'standardised'})).totals;
-  close(discounted.costCr,72180000,'Standardised final price');
-  close(discounted.financedPrincipalCr,52135000,'Discount before ownership and shares');
-  close(discounted.maintenanceCr,6015,'Discounted maintenance');
+  close(discounted.costCr,73260000,'Standardised final price');
+  close(discounted.financedPrincipalCr,52945000,'Discount before ownership and shares');
+  close(discounted.maintenanceCr,6105,'Discounted maintenance');
   const paid=evaluateDesign(planetoid({payment:'upfront'})).totals;
   assert.equal(paid.monthlyMortgageCr,0);
   close(paid.maintenanceCr,ordinary.maintenanceCr,'Upfront has no maintenance discount');

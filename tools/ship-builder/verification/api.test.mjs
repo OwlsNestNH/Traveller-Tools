@@ -133,7 +133,8 @@ test('view snapshots and listeners cannot mutate the authoritative state',()=>{
 test('print projection retains totals, selected inputs, notes and source boundaries',()=>{
   const instance=api();instance.setIdentity({name:'Print test',notes:'Synthetic test notes.'});
   const text=instance.getStatblock();
-  assert.match(text,/Print test/);assert.match(text,/Synthetic test notes/);assert.match(text,/2026-11-28/);assert.match(text,/COVERAGE LIMITS/);assert.match(text,/CONSTRUCTION/);assert.match(text,/SELECTED INPUTS/);
+  assert.match(text,/Print test/);assert.match(text,/Synthetic test notes/);assert.match(text,/2026-11-28/);assert.match(text,/CONSTRUCTION SCOPE/);assert.match(text,/SOURCE QUALIFICATIONS/);assert.match(text,/independent book audit/);assert.match(text,/CONSTRUCTION/);assert.match(text,/SELECTED INPUTS/);
+  assert.match(text,/Primary manoeuvre drive: Thrust 1/);assert.match(text,/Pilot accommodation: Staterooms/);
   assert.ok(!/NaN|Infinity|undefined/.test(text));
 });
 test('GUI maintains the application API boundary',()=>{
@@ -145,7 +146,25 @@ test('final text shows effective quirk modifiers and carried LSS without negativ
   const instance=api();instance.setField('lssLoadMode','manual');instance.setField('lssUnits',1050);
   instance.setField('quirks',['shared-damaged-sensors','shared-damaged-thrusters','trader-well-maintained']);
   const text=instance.getStatblock();
-  assert.match(text,/Sensor DM: -5 \(suite base -4\)/);assert.match(text,/Pilot -1/);
+  assert.match(text,/Sensor DM: -5(?:\n|$)/);assert.equal(instance.getView().evaluation.totals.baseSensorDM,-4);assert.match(text,/Pilot -1/);
   assert.match(text,/Carried: 1,050 LSS/);assert.match(text,/Cargo stores: 250 LSS \(2\.5 dTons\)/);
   assert.match(text,/Well maintained/);assert.doesNotMatch(text,/ -0(?:\D|$)/);
+});
+test('selected-period payroll and support are not labelled monthly when prorated',()=>{
+  const instance=api();instance.setField('accountingDays',14);instance.setField('ratePeriodDays',28);instance.setField('lssUnitPriceCr',100);
+  const text=instance.getStatblock();
+  assert.match(text,/BUDGET · 14 DAYS/);assert.match(text,/Payroll for 14 days: Cr7,500/);assert.match(text,/Support for 14 days: Cr3,500/);
+  assert.match(text,/28-day rate-period maintenance/);assert.doesNotMatch(text,/Monthly payroll|Monthly maintenance/);
+  assert.match(text,/Stock value at Cr100\/LSS/);
+});
+test('source-backed extra control programs and additional duties survive text projection and export',()=>{
+  const instance=api();
+  instance.setField('additionalFTLSoftware',[{program:'Jump Control/1',computer:'primary'}]);
+  instance.setField('additionalDuties',[{crewRow:348,role:'medic'}]);
+  const text=instance.getStatblock(),exported=JSON.parse(instance.exportDesign());
+  assert.match(text,/Additional FTL control programs: Control software: Jump Control\/1; Runs on: Primary computer/);
+  assert.match(text,/Jump Control\/1 — primary computer; 5 processing/);
+  assert.match(text,/Additional duties: Crew position: Pilot; Additional duty: Medic/);
+  assert.deepEqual(exported.additionalFTLSoftware,[{program:'Jump Control/1',computer:'primary'}]);
+  assert.deepEqual(exported.additionalDuties,[{crewRow:348,role:'medic'}]);
 });

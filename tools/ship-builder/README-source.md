@@ -1,64 +1,85 @@
-# Ship builder: calculation sources and limits
+# Ship builder: sources, corrections and calculation boundaries
 
-## Source baseline
+## Source and attribution
 
-The primary source is **MGT2 High Guard Worksheet v1.30.05**, the original shared workbook selected by the user, last modified **2026-11-28**. Its internal changelog identifies v1.30.05. The implementation records tab and cell references in the calculation ledger and control descriptors.
+**Based on Technetium’s MGT2 High Guard Worksheet v1.30.05**, the original shared workbook selected by the user, last modified **28 November 2026**. Its changelog identifies the same revision. Technetium deserves credit for the worksheet’s catalogue, formulas and source references. Traveller Tools maintains this web adaptation and is responsible for its corrections and integration choices.
 
-The original workbook is read-only. The repository does not contain its export, private Drive identifiers, campaign ship data or access tokens. The workbook contains book/page references but no explicit author or licence statement in its inspected cells; the user's attribution is Technetium. This code implements a bounded calculation path rather than redistributing the complete workbook.
+The original workbook remains read-only. Private Drive identifiers, the original export, rulebook PDFs, campaign records and credentials are not included in this repository. Attribution does not imply a redistribution licence for the worksheet or the publications it references.
 
-The exported workbook has 22 tabs and four custom named functions. Many Google Sheets array formulas become `DUMMYFUNCTION` wrappers or cached spill values on export. Those cached values are not a formula engine. This implementation transcribes the supported numerical rules into a pure JavaScript engine and compares them with separately calculated source fixtures.
+There are two different kinds of evidence here: faithful implementation of the selected worksheet, and individual rules checked directly against owned primary books. Full worksheet coverage does **not** mean every supplement-specific rule has received an independent book audit. Book references below use printed page numbers; no rulebook text is reproduced.
 
-## Implemented scope
+## Full worksheet engine
 
-This first release covers ordinary human ships from **100 to 2,000 displacement tons**, at **TL8–15**, with artificial gravity and standard technology. The source's broader alien, small-craft, military-hull, station, exotic-drive and high-technology paths are not inferred from the ordinary calculations.
+The model contains **97 source tables** and the control manifest accounts for **927 input anchors** across 18 construction stages. The supported design envelope is **5–2,000 displacement tons and TL5–30**, subject to each component’s live eligibility. This includes the worksheet’s small-craft, alien, station, advanced-technology and alternate-system options where applicable.
 
-| Area | Source locations | Implemented treatment |
-| --- | --- | --- |
-| Hull | `Main!4:14`, `Hull!3:58`, `Data!7:28` | Seven configurations, natural planetoid armour, three added armour materials, light/reinforced ordinary hulls. |
-| Drives | `Drives!29:39`, `Drives!162:168` | Standard M1–M9 and J1–J6 with TL gates. Zero means no drive; the source's installed Thrust-0 drive is outside this release. |
-| Power | `Power!6:8`, `Main!L426` | Fusion TL8/12/15, automatic or manual output, separate normal and jump power requirements. |
-| Fuel | `Fuel!C12`, `Fuel!B28:E50`, `Fuel!55:60` | Standard jump fuel, four-week reactor fuel blocks, extra tank volume, scoops and processors. |
-| Control | `Control!3:7`, `Control!29:34`, `Computer!3:10`, `Computer!52:57` | Standard/small bridges, computers, additive /fib and /bis prices, required Jump Control software. |
-| Sensors and weapons | `Sensors!3:8`, `Weapons!201:224`, `Data!45:51` | Core sensor suites, fixed and turret mounts, listed High Guard turret weapons, hardpoints, weapon slots and power. Ammunition is an explicit review item. |
-| Crew and living space | `Crew!3:17`, `Accommodation!3:7`, `Accommodation!U3:V12`, `Commons!C3` | Commercial recommendations, manually assigned crew, skill-scaled payroll, room capacities, occupied-person support costs and common areas. |
-| Fittings | `Commons!14:24`, `Main!397:404` | Listed human common-area fittings. Custom components use explicit per-unit values and always require review. |
-| Price and operation | `Finalisation!4:6`, `Finalisation!45:54`, `Main!426:439` | Construction/purchase price, ownership and ship-share principal reduction, mortgage, maintenance, crew support and jump-fuel budget. |
+`engine/index.mjs` exposes the construction service. `workbook-model.mjs` holds source data and formulas; `formula-runtime.mjs` evaluates them through a restricted formula parser, named-function implementations and reconstructed array spills. Google export wrappers and cached spill placeholders are not used as calculation answers. The runtime does not execute spreadsheet scripts, `eval`, `Function` or network requests. Formula failures remain visible errors rather than falling back to stale values.
 
-**Computer /bis:** the workbook prices /fib and /bis at an additional 50% each. The jump-only +5 processing rule is independently confirmed in **Core Rulebook Update 2022, p181**. It is not treated as general extra bandwidth.
+`workbook-catalogue.mjs` derives selectors and automatic defaults from the evaluated model. All source input anchors are accounted for in controls or finite installation slots. Manual overrides can return to automatic calculation. Incompatible saved selections remain visible with diagnostics; changing TL or another prerequisite does not silently erase a design. Source slots are finite, and reserved inputs without established behavior are identified for review.
 
-**Life-support stores:** **Cluster Truck, p14** supplies the physical-stock rule. Internal capacity is four LSS units per hull ton. Each awake person consumes one unit per day, each person in a low berth consumes one tenth. Additional units occupy 0.01 cargo tons each. The Cr150 retail stock value is shown separately; it is not added to construction price or automatically charged again as monthly life support. Extra passengers entered in the LSS controls affect physical consumption only and trigger a reminder to allocate their other costs and accommodation.
+## Implemented corrections
 
-**Ship quirks:** **Core Rulebook Update 2022, p188** supplies all 33 type/roll outcomes, represented by 23 distinct selectable entries. Known Hull, maintenance and check modifiers apply once to the unmodified design and reverse when removed. Narrative conditions remain visible. Quirks requiring an equipment choice flag a refit for review instead of inventing a component. No age discount is implied by selecting a quirk. Selecting both Hull-damage quirks uses percentage damage on constructed Hull followed by the flat reduction, and displays a review warning because the source does not specify stacking order or rounding.
+The source model is retained separately from the adaptation’s correction layer. These are targeted changes, not a claim to replace all worksheet conventions.
 
-## Calculation decisions that matter
+| Area | Adapted behavior and evidence |
+| --- | --- |
+| Source defects | `Options!A509` has a stable **Standard Craft Docking System** identity instead of a self-dependent label. `Main!L341` and `M341` use the correct second alien-options table for power and price. These are worksheet-reference repairs. |
+| Hull | Base Hull uses completed tonnage units: an ordinary 101-ton hull starts with 40 Hull, not 40.4 (**High Guard Update 2022, p10**). Base rounding precedes profile, configuration and reinforcement modifiers. Source additive modifier conventions remain; relevant stacking and fractional final results request referee review rather than inventing a final rounding rule. |
+| Power | Jump sizing includes **full basic systems by default**. Reduced basic systems is an explicit emergency policy with a warning (**High Guard, pp17–18**). Normal and jump demand remain separate; the larger controls sizing. Automatic reactor sizing resolves loads that depend on reactor fuel volume, and reports failure if it cannot converge. Solar availability requires review. |
+| Scoops | A streamlined hull retains its inherent fuel scoops without a separate purchase (**High Guard, p49**). |
+| Computers | `/bis` adds five processing points for **Jump Control only**; it does not increase general, Hop or Skip processing. `/fib` and `/bis` each add 50% to price. Installed Jump/Hop/Skip drives require matching software and sufficient processing on the selected computer; additional programs have their own price and computer assignment (**Core Update 2022, p181; High Guard, pp20,78**). |
+| Staffing | Fractional requirements round upward, except officers explicitly specified per full crew group. Fixed mounts need gunners; large bays use four operators before applicable military treatment. Commercial medics include passengers. Engineering and maintenance use the relevant carried-craft and external-hull facts (**High Guard, pp22–23,28; Core, p183**). |
+| Support | Installed accommodation overhead and actual-person consumables are calculated separately, replacing the worksheet’s assigned-person-only support total (**Core, p154; High Guard, pp50–51**). |
+| Maintenance | The parent ship’s price basis excludes carried craft, with the same design-price adjustment applied to that exclusion. The base period charge is this basis divided by 12,000, then applicable source modifiers and quirks are applied. Ownership and ship shares do not reduce maintenance (**Core, pp154,183; High Guard, p25**). |
 
-- **Planetoid power stays separate.** Basic demand is rounded up from external tonnage, and the reserved-hull reduction is rounded toward zero separately. The source's jump branch uses half the original basic demand before that reduction.
-- **Common area rounds up.** Automatic allocation is 25% of long-duration accommodation volume, rounded up to whole displacement tons. Low berths do not enlarge that allocation.
-- **Fuel rounding is per four-week block.** Standard fusion fuel is the reactor volume multiplied by 10%, rounded up, for each four weeks carried.
-- **Used tonnage excludes spare cargo space.** `usedTons` is the construction allocation; `remainingTons` is signed spare volume. `cargoTons` is its nonnegative display value. An oversized design retains negative remaining volume and an error. Extra LSS beyond internal capacity consumes spare cargo volume.
-- **Equity does not reduce maintenance.** Financed principal is the purchase price after ownership percentage, less Cr1m per ship share, floored at zero. Mortgage is principal divided by 240; maintenance starts at purchase price divided by 12,000. Selected maintenance quirks then modify maintenance only.
-- **Fuel expense follows the workbook's limited budget.** The monthly fuel line prices fuel for the rated jump distance times the selected jumps per month. Reactor-fuel purchases, port fees and campaign transactions are not included. The interface identifies this limitation.
-- **Room installation and occupancy are independent.** Spare rooms can be carried. Life-support cost uses assigned people and their selected accommodation; it is not a charge for every empty room.
-- **Cargo revenue is not forecast.** Spare displacement is displayed without claiming passenger baggage, external loads, revenue utilisation or freight profitability have been modelled.
+## People, recommendations and payroll
 
-## Validation and persistence boundary
+One canonical complement is derived from actual crew and passenger entries in `Main!B347:B368`, with dynamic role and accommodation labels. Frozen watch and low-berth passengers count once. Additional duties attach to an existing person; migration overflow preserves actual people and pay once. Installed rooms and assigned occupants remain separate facts.
 
-The engine contains no DOM, browser storage or network access. It exports the catalogue, design factories, immutable selection updates, evaluation and strict JSON import/export. The browser API owns persistence and presentation.
+Recommendations never create people, salaries or bunks. Uncovered recommended duties produce a readiness review, and small ships can assign multiple duties to the same person. Commercial, military and station recommendations use their appropriate tables (**High Guard, pp22–23,65**). Species-specific roles and other source profiles retain their source provenance and review notices.
 
-Saved documents use schema version 1. Unknown fields, enum values, quirk IDs, malformed records, nonfinite values and unsupported versions are rejected. Correctable numeric drafts remain intact: the evaluator reports out-of-range values, missing equipment, capacity problems or other review conditions rather than silently clamping or clearing selections.
+Payroll starts from the actual assignments in `Main!L369`, plus preserved migration rows. Construction-table medic and gunner rates are used (**High Guard, p23; Core, p182**); the differing summary rates on Core p154 are not substituted. Skill-1 pay is the base and each higher level adds 50% (**High Guard, p22**). The worksheet’s half-rate treatment of skill 0 remains a source convention.
 
-`checked` means no unresolved diagnostic within the implemented scope. It is not a certification of the whole High Guard design sequence. `review` retains issues requiring an explicit referee decision; `invalid` identifies inputs or construction constraints that need correction.
+Virtual Crew and Virtual Gunner affect recommendations, not actual payroll (**High Guard, p75**). The worksheet’s sensor/pilot/gunner allocation priority and military replacement interpretation are documented in recommendation metadata. Other automation applies the source factor to eligible corrected requirements, rounded upward. The worksheet cites **Traveller Companion, p178** for those factors; that book rule has not been independently audited here. Unadjusted book recommendations and source recommendations remain available for comparison.
 
-## Independent reference cases
+## Support expense and physical LSS
 
-The source workbook starts as an unfinished 100-ton standard hull. Its baseline is **Cr5,000,000**, 100 tons remaining, 20 basic power and 40 Hull. Matching these values does not make the empty hull flight-ready.
+The budget has configurable **accounting days**, **rate-period days** and **LSS unit price**. Both day fields default to 30 as an explicit accounting assumption; a 28-day rate period can represent four-week accounting. Recurring estimates scale by accounting days divided by rate-period days. These estimates do not post campaign payments.
 
-The first usable example is a synthetic 200-ton reference merchant: standard hull, M1/J1, Fusion TL8 producing 60 power, standard bridge, Computer/5 and Jump Control/1, Basic sensors, four standard staterooms and four tons of commons. Independent tab-by-tab arithmetic gives **69 tons installed**, **131 tons available**, **Cr35,530,000** and **80 Hull**. Three assigned crew have Cr15,000 monthly payroll and Cr3,000 monthly occupied-person support. Full internal stores carry 800 LSS units separately from those monthly costs.
+| Support component | Base-period treatment |
+| --- | --- |
+| Standard / high / luxury stateroom | Cr1,000 / Cr3,000 / Cr5,000 per installed room, including empty rooms. |
+| Barracks / cabin space / brig | Cr500 per ton / Cr250 per ton / Cr1,000 per brig unit. |
+| Core consumables mode | Cr1,000 per awake person and Cr100 per frozen occupant. |
+| LSS consumables mode | Actual daily LSS consumption × accounting days × unit price. This **replaces** Core person charges; accommodation overhead remains. |
 
-The independent suite also checks a 300-ton planetoid with Jump-4, ownership and ship shares, bridge thresholds, non-round planetoid power, common-area rounding, armour and /bis. These are arithmetic fixtures derived independently from source expressions, not a claim that the original live Google Sheet was edited or recalculated.
+These generic rates follow **Core p154 and High Guard pp50–51**. Four standard rooms with three awake people therefore cost **Cr7,000** per base period; four empty rooms still cost Cr4,000. Six awake people sharing three standard rooms cost Cr9,000.
 
-Run the focused tests with:
+**Cluster Truck, p14** supplies the separate physical-store rules: internal capacity is four LSS per hull ton; awake people consume one per day and frozen people one tenth. Additional supplies occupy one cargo ton per 100 LSS. The default unit price is Cr150 and is editable. Carried units, endurance, overflow tonnage and stock value are shown separately. Stock value is neither construction price nor an automatic initial-fill/refill expense. Core and LSS consumables are never both charged.
+
+Some integrations need explicit interpretation:
+
+- **Biosphere:** High Guard p59 provides capacity for two passengers per installed ton. The adapter credits covered awake passengers’ consumables while retaining cabin overhead. Allocating that discount between the Core budget and Cluster Truck supplies is an integration assumption and produces a review notice. Physical LSS consumption is unchanged; the rule is not treated as automatic stock generation.
+- **Stations:** High Guard p66 permits a 25–50% support reduction; the source chooses 50%. Core mode discounts the total support budget. LSS mode discounts overhead only, retaining measured supply consumption and unit price. This allocation is identified for review.
+- **Alien and residential accommodation:** Source-specific rates are retained rather than omitted or replaced with fabricated human rates. Converting per-person alien rates into installed-unit overhead uses source capacity; assigned variants retain their rates and spare capacity uses the named default variant. Residential rates come from the source rate vector, not its sorted display rows. These conversions and their combination with personal consumables are labeled assumptions, with per-room provenance and review diagnostics. Missing required rates leave the budget unresolved.
+
+## Finance, quirks and remaining source limits
+
+Mortgage principal follows the selected purchase-price adjustment, ownership percentage and Cr1m-per-share deductions, floored at zero; payment is principal divided by 240 (**Core, p149**). The source’s fuel and revenue estimates remain estimates: port charges, reactor-fuel purchases and campaign transactions are not a complete operating ledger. Negative remaining construction volume stays visible as an error; additional physical LSS consumes cargo space.
+
+All Core spacecraft quirk outcomes are represented by 23 distinct selections (**Core, p188**). Numerical effects apply once and reverse on removal; narrative effects remain visible. Equipment-dependent quirks request a refit decision. No age discount is implied. Combining the two Hull-damage quirks uses percentage damage before the flat reduction and requests review of that unspecified stacking convention.
+
+The selected worksheet itself lists unfinished work: additional modules/subcraft from SCC; direct reaction-fuel entry; Hhkar/Aurolee weapons; drop-tank organization and possible alternate types; alien-option validation; multiple bridges; and automatic cargo-capacity switching with jump range. Catalogue coverage does not fill those source TODOs or supply unrecorded rules. Applicable source restrictions, uncertain inputs, custom components and unresolved formula paths remain visible for review.
+
+## Persistence, diagnostics and verification
+
+Saved designs use **schema 2** with source-addressed inputs. Schema-1 migration preserves representable settings and overflow records. Import checks recognized fields and record types; correctable invalid numeric drafts are retained for diagnostics instead of being silently clamped.
+
+`checked` means the evaluated design has no current diagnostic. `review` retains an operating assumption, source limitation or referee decision; `invalid` identifies unresolved calculations or violated constraints. None certifies every referenced supplement or every possible combination.
+
+Native verification covers formula evaluation and spills, catalogue coverage and eligibility, migration, independent arithmetic fixtures, direct-book regressions, crew/support integration, physical LSS and quirks. Run it with:
 
 ```sh
 node --test tools/ship-builder/verification/*.test.mjs
 ```
+
+Browser/API verification and release review are separate gates. This source note describes the implementation and its evidence; it does not assert that the latest candidate has passed those gates.
