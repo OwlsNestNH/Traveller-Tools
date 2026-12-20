@@ -136,5 +136,46 @@ try {
  assert.equal(await char.locator('a').first().evaluate(a=>getComputedStyle(a).outlineStyle),'solid');
  assert.deepEqual(errors,[]);
  console.log('PASS repeat changelog navigation, Back, focus and unchanged launch destination');
+
+ const production = 'https://owlsnestnh.github.io/Traveller-Tools/';
+ const pixelBase = 'https://hits.sh/owlsnestnh.github.io/Traveller-Tools/tools/';
+ const counters = await browser.newContext();
+ const hits = [];
+ await counters.route('**/*', async route => {
+  const href = route.request().url(), url = new URL(href);
+  if (href.startsWith(pixelBase)) {
+   hits.push(href);
+   return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'});
+  }
+  if (url.hostname === 'img.shields.io') {
+   return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="125" height="20"/>'});
+  }
+  if (!href.startsWith(production)) return route.abort();
+  const file = path.join(root, url.pathname.slice('/Traveller-Tools/'.length) + (url.pathname.endsWith('/')?'index.html':''));
+  const contentTypes = {'.html':'text/html','.css':'text/css','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json'};
+  try { await route.fulfill({body:await readFile(file),contentType:contentTypes[path.extname(file)] || 'application/octet-stream'}); }
+  catch { await route.fulfill({status:404,body:'Not found'}); }
+ });
+ const home = await counters.newPage();
+ await home.goto(production);
+ assert.equal(await home.locator('.tool-visits img').count(),11);
+ assert.deepEqual(hits,[],'Reading the homepage badges must not increment them');
+ for (const [label,link,key] of [
+  ['Traveller Character Sheet','Launch Traveller Character Sheet','character-sheet'],
+  ['Traveller Ship Builder','Launch Traveller Ship Builder','ship-builder'],
+  ['Traveller Vehicle Builder','Alternate Worksheet','vehicle-builder/worksheet.html'],
+  ['Traveller Vehicle Builder','Launch Vehicle Builder','vehicle-builder'],
+ ]) {
+  const card=home.locator('.tool-card').filter({has:home.getByRole('heading',{name:label,exact:true})});
+  const first=hits.length;
+  const hit=counters.waitForEvent('request',{predicate:r=>r.url().startsWith(pixelBase),timeout:10000});
+  const [opened]=await Promise.all([home.waitForEvent('popup'),card.getByRole('link',{name:link,exact:true}).click()]);
+  assert.equal((await hit).url(),pixelBase+key+'.svg');
+  await opened.waitForLoadState('load');
+  assert.deepEqual(hits.slice(first),[pixelBase+key+'.svg'],label+' / '+link+' sends one hit to its own counter');
+  await opened.close();
+ }
+ await counters.close();
+ console.log('PASS homepage is read-only and each launch records exactly one separate tool open');
 } finally {await browser.close();}
 
