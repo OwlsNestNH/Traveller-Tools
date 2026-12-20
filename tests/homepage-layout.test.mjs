@@ -26,7 +26,7 @@ try {
   await page.locator('.tool-visits img').first().waitFor();
   const rows=await page.locator('.tool-card').evaluateAll(cards=>cards.map(card=>{
    const rect=n=>{const b=n.getBoundingClientRect(); return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,height:b.height};};
-   return {card:rect(card),visits:rect(card.querySelector('.tool-visits, .tool-access')),buttons:[...card.querySelectorAll('a')].map(a=>({...rect(a),text:a.textContent,clipped:a.scrollWidth>a.clientWidth||a.scrollHeight>a.clientHeight}))};
+   return {card:rect(card),visits:rect(card.querySelector('.tool-visits')),buttons:[...card.querySelectorAll('a')].map(a=>({...rect(a),text:a.textContent,clipped:a.scrollWidth>a.clientWidth||a.scrollHeight>a.clientHeight}))};
   }));
   assert.equal(rows.length,10);
   const primary=await page.locator('.primary-launch').evaluateAll(links=>links.map(a=>{
@@ -112,7 +112,7 @@ try {
  const lockerCard=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Tool Locker',exact:true})});
  const [locker]=await Promise.all([page.waitForEvent('popup'),lockerCard.getByRole('link',{name:'Launch Tool',exact:true}).click()]);
  locker.on('pageerror',e=>errors.push(e.message));
- await locker.waitForLoadState('domcontentloaded');
+ await locker.waitForURL('**/tools/traveller_tools_buttons/');
  assert.match(locker.url(),/tools\/traveller_tools_buttons\/$/);
  const pc=locker.locator('section.card').filter({has:locker.getByRole('heading',{name:'PC Generation (and NPC with extra steps)',exact:true})});
  const djv=pc.locator(`a[href="${djvUrl}"]`);
