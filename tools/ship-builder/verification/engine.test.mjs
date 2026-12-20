@@ -18,7 +18,7 @@ test('new source and synthetic designs use 28-day months while explicit periods 
   }
 });
 test('example identities are explicit and the empty workbook is an unfinished design',()=>{
-  assert.deepEqual(getExamples().map(x=>x.id),['merchant-200','blank-100','courier-200','small-craft-25','advanced-400','launch-core2022','harrier-hg2022','ruguelka-corsair-hg2022']);
+  assert.deepEqual(getExamples().map(x=>x.id),['merchant-200','blank-100','courier-200','small-craft-25','advanced-400','launch-core2022','harrier-hg2022','ruguelka-corsair-hg2022','sulieman-hg2022','seeker-hg2022','seeker-core2022','serpent-hg2022','marava-hg2022','hero-hg2022','far-trader-core2022','beowulf-hg2022','free-trader-core2022','subsidised-merchant-hg2022']);
   assert.throws(()=>createExample('unknown'),/Unknown/);
   const e=evaluateDesign(createExample('blank-100'));assert.equal(e.status,'invalid');
   assert.ok(e.diagnostics.some(issue=>issue.code==='NO_BRIDGE'));assert.equal(e.totals.costCr,5000000);
