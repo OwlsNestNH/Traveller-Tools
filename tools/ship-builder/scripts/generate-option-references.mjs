@@ -20,6 +20,31 @@ const directRange = formula => {
   return match ? {sheet:match[1] || match[2],...range(match[3])} : null;
 };
 const identityKey = value => JSON.stringify(value);
+const columnNumber = column => [...column].reduce((value, letter) => value * 26 + letter.charCodeAt(0) - 64, 0);
+
+function sourceColumnsForTable(sheet, table, sheetTables) {
+  const bounds=range(table.range), first=columnNumber(bounds.first.column), last=columnNumber(bounds.last.column);
+  const headers=Object.entries(sheet.values || {}).filter(([,value]) => value === 'Source')
+    .map(([address]) => cell(address)).filter(header => header && header.row < bounds.first.row);
+  const inside=headers.filter(header => columnNumber(header.column) >= first && columnNumber(header.column) <= last);
+  if (inside.length) {
+    // A nearer section header supersedes Source headings in older tables.
+    const nearestRow=Math.max(...inside.map(header => header.row));
+    return [...new Set(inside.filter(header => header.row === nearestRow).map(header => header.column))];
+  }
+  // Some workbook tables omit their trailing Source column from the named
+  // range (Computer, Fuel, ground mounts). Keep that adjacent provenance, but
+  // never reach across a different table that occupies those same rows.
+  const beside=headers.filter(header => columnNumber(header.column) > last && !sheetTables.some(other => {
+    if (other === table) return false;
+    const otherBounds=range(other.range), otherFirst=columnNumber(otherBounds.first.column);
+    return otherBounds.first.row <= bounds.last.row && otherBounds.last.row >= bounds.first.row
+      && otherFirst > last && otherFirst <= columnNumber(header.column);
+  }));
+  if (!beside.length) return [];
+  const nearestColumn=Math.min(...beside.map(header => columnNumber(header.column)));
+  return [...new Set(beside.filter(header => columnNumber(header.column) === nearestColumn).map(header => header.column))];
+}
 
 export function buildReferenceIndex(model, manifest) {
   const fields={},scopes={};
@@ -28,19 +53,22 @@ export function buildReferenceIndex(model, manifest) {
     const formula=control.optionsFormula || control.validation?.formula1;
     const domain=directRange(formula);
     if (!domain || !model.sheets[domain.sheet]) continue;
-    const scopeKey=domain.sheet + '!' + domain.first.row + ':' + domain.last.row;
+    const scopeKey=domain.sheet + '!' + domain.first.column + domain.first.row + ':' + domain.last.column + domain.last.row;
     const field=control.sheet + '!' + control.cell;
     fields[field]={scope:scopeKey,formula};
     if (scopes[scopeKey]) continue;
     const sheet=model.sheets[domain.sheet];
-    const sourceColumns=[...new Set(Object.entries(sheet.values || {}).filter(([,value]) => value === 'Source').map(([address]) => cell(address)?.column).filter(Boolean))];
-    const tables=(model.tables || []).filter(table => {
+    const sheetTables=(model.tables || []).filter(table => table.sheet === domain.sheet && range(table.range));
+    const tables=sheetTables.filter(table => {
       const bounds=range(table.range);
-      return table.sheet === domain.sheet && bounds && bounds.first.row <= domain.last.row && bounds.last.row >= domain.first.row;
+      return bounds.first.row <= domain.last.row && bounds.last.row >= domain.first.row
+        && columnNumber(bounds.first.column) <= columnNumber(domain.first.column)
+        && columnNumber(bounds.last.column) >= columnNumber(domain.last.column);
     });
     const entries={};
     for (const table of tables) {
       const bounds=range(table.range);
+      const sourceColumns=sourceColumnsForTable(sheet,table,sheetTables);
       for (let row=Math.max(bounds.first.row,domain.first.row);row<=Math.min(bounds.last.row,domain.last.row);row++) {
         const address=bounds.first.column+row;
         const value=sheet.values[address];
