@@ -65,7 +65,7 @@ The dropdown contains 23 distinct choices covering all Core spacecraft-quirk out
 
 An excess is a referee override, with its weighted points and source tier shown in the checks and final sheet. The selected tier retains its normal TL and price multiplier; the builder invents no fourth tier or unspecified surcharge. The Harrier’s Early Jump, Size Reduction and Stealth Jump use four points across three selections, which is the motivating example.
 
-The **Stock ship or starting point** menu at the top groups published designs by book, then sorts by displacement. A source note gives each printed page and design caveats. Load draft opens an independent, editable copy without overwriting saved designs. The initial verified stock set includes the 20-dton Core Launch (p. 220) and these two adapted designs:
+The **Stock ship or starting point** menu at the top groups published designs by book, then sorts by displacement. A source note gives each printed page and design caveats. Load draft opens an independent, editable copy without overwriting saved designs. The catalogue contains **31 published-ship presets plus five generic starting points**: the Core Launch (p. 220), the two adaptations below, and 28 Core/High Guard reconstructions.
 
 | Example | Construction | Cargo | Complement and full LSS | Qualification |
 | --- | --- | ---: | --- | --- |
@@ -73,6 +73,22 @@ The **Stock ship or starting point** menu at the top groups published designs by
 | Ruguelka Corsair — corrected HG2022 build | 400t, TL12, M5/J2, Hull 160, MCr195.240 | 63t | 19 people; 1,600 LSS; 84.21 days | Approved cargo reconciliation retains the other principal capabilities. Cost uses the current cutter component basis. |
 
 Harrier uses *Pirates of Drinax, Book 2 (Updated), pp10–12*. Ruguelka uses the original *Aliens of Charted Space, Volume 1 (2020), p236*. Both retain visible source differences and assumptions instead of hidden balancing components. The Ruguelka cargo change combines a three-ton original arithmetic overflow with six additional tons from the current streamlined-armour rule; the latter is an edition conversion. Crew counts follow the books, room assignments are labeled illustrative, and extra combined duties are left for the user. Full LSS is an example load rather than a claim about the books’ original inventories. Source notes give the arithmetic and price-basis distinctions.
+
+### Core and High Guard reference ships
+
+The approved **100–200 dton and 300–400 dton ranges, inclusive**, cover 19 source designs from *High Guard Update 2022* and 12 from *Core Rulebook Update 2022*. Scout/Courier, Safari and Type R share equivalent component configurations and one preset with both references, giving **28 new selectable designs**. Those shared presets appear under High Guard; the source note also identifies their Core page. Materially different Core/HG Seekers, traders, defence boats, yachts, Gazelles, laboratories, Patrol Corvettes and Donosevs remain separate.
+
+Each preset loads component inputs and recalculates its cargo, fuel, power and price. Published reactors are retained even when the selected operating load requires power allocation. Crew room assignments are illustrative; passengers and low berths start unoccupied. Prices normally use the selected Standardised adjustment; the Nishemani explicitly receives no mass-production discount. Core Yacht's standardisation is an explicit assumption because its printed purchase figure equals its unadjusted component sum.
+
+Source differences remain in each design's notes. These are reviewed reconstructions, not a claim that every printed design or current calculation is exact. In particular:
+
+- **Dragon:** the engine omits the point-defence battery from automatic armoured-bulkhead coverage. Its current build leaves 20 tons cargo at MCr307.85 raw; protecting that battery requires another 2 tons/MCr0.4 under HG p43. The preset identifies the missing protection rather than concealing it with a balancing component.
+- **HG Laboratory Ship:** the actual hull is 360 tons, with an external 40-ton craft. A standard Pinnace substitutes for the research refit. Hull points calculate as 129.6 rather than the book's 160.
+- **Both Patrol Corvettes:** the published TL15 G/carrier exceeds the parent TL12 ceiling. That equipment is preserved with visible errors for review. Core's current armour and reactor-fuel rounding leave 33 tons cargo and require 125 tons fuel.
+- **Gazelles:** the J5 drive has J3 internal fuel; drop-tank mounts alone do not load extra fuel. Configure loaded/jettisoned operation explicitly. HG's source tonnage and price sums do not reconcile.
+- **Equipment power:** the existing engine omits the basic loading belt's 1 Power and the Yacht training facilities' published 1 Power. Safari's two environment compartments round separately to 2 Power rather than HG's grouped 1 Power.
+
+Independent native checks reconcile all 28 new presets' cargo, construction price, purchase price and fuel, as well as the principal source inputs. Browser checks load and export every new dropdown entry. Original publications and private source files are not distributed.
 
 ## Architecture and saved designs
 
@@ -103,11 +119,11 @@ GitHub Actions installs pinned Playwright in a temporary directory and exercises
 
 ## Follow-on work
 
-The stock picker ships first with a verified sample. Catalogue expansion, search, and compatible insertion of modules into existing designs are separate follow-ups. Templates should retain published component advantages, disadvantages and explicitly listed quirks, with book/edition/page provenance and visible reconciliation notes.
+Further catalogue expansion, search, and compatible insertion of modules into existing designs are separate follow-ups. Templates retain published component advantages, disadvantages and explicitly listed quirks, with book/edition/page provenance and visible reconciliation notes.
 
-The agreed initial book list is **Core Rulebook, Adventure Class Ships, Traders and Gunboats, and the new Aliens of Charted Space book**; its exact edition must be verified before that catalogue is prepared. Start with a small verified sample before scaling the list.
+The wider agreed book list includes **Core Rulebook, Adventure Class Ships, Traders and Gunboats, and the new Aliens of Charted Space book**; the latter's exact edition must be verified before its catalogue is prepared. The current release adds the separately approved Core/High Guard tonnage ranges only. Other ranges, books and insertable modules remain follow-ups.
 
-The picker is active with the initial verified set. Full source-book coverage is not yet complete; do not present unverified builds as loadable stock designs. The corrected Ruguelka’s 63-ton cargo allocation was expressly accepted; its published reference and current-rule changes remain documented.
+Full source-book coverage is not yet complete. The corrected Ruguelka’s 63-ton cargo allocation was expressly accepted; its published reference and current-rule changes remain documented. General engine limitations identified while reviewing presets require focused corrections and their own validation.
 
 Ship deckplan work and the independent ship-design source copy remain separate from this engine and interface.
 

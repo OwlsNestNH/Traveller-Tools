@@ -92,6 +92,8 @@ test('stock catalogue tranche loads independent current-rules reconstructions',(
     near(e.totals.cargoTons,cargo);
     assert.equal(e.totals.crewCount,crew,id);
     near(e.totals.constructionCostCr,rawMCr*1e6);
+    near(e.totals.costCr,rawMCr*1e6*0.9);
+    assert.deepEqual(e.diagnostics.filter(x=>x.severity==='error'),[],id);
     assert.equal(d.customComponents.length,0,id);
     assert.deepEqual(importDesign(exportDesign(d)),d,id);
     d.inputs['Main!G4']=tons+1;
@@ -102,28 +104,31 @@ test('stock catalogue tranche loads independent current-rules reconstructions',(
 });
 
 
-test('remaining approved stock designs preserve principal source inputs and export independently',()=>{
+test('remaining approved stock designs reconcile source components and export independently',()=>{
+  // Independently summed book components, with the current-rule differences
+  // documented in each preset. These are not cached engine output snapshots.
+  // Fields: id, hull, M, J, reactor Power, fuel, cargo, raw construction MCr.
   const cases=[
-    ['express-boat-hg2022',100,0,4,20,41],
-    ['safari-hg2022',200,1,2,105,41],
-    ['sdb-200-hg2022',200,9,0,240,6],
-    ['sdb-200-core2022',200,9,0,240,6],
-    ['jump-shuttle-hg2022',200,3,3,105,115],
-    ['yacht-hg2022',200,1,1,90,22],
-    ['yacht-core2022',200,1,1,90,22],
-    ['gazelle-hg2022',400,5,5,570,null],
-    ['gazelle-core2022',400,6,5,540,128],
-    ['fleet-courier-hg2022',400,5,5,380,230],
-    ['laboratory-hg2022',360,2,2,180,82],
-    ['laboratory-core2022',400,2,2,180,82],
-    ['patrol-corvette-hg2022',400,4,3,300,122],
-    ['patrol-corvette-core2022',400,4,3,405,124],
-    ['donosev-hg2022',400,3,3,210,124],
-    ['donosev-core2022',400,2,3,210,124],
-    ['dragon-hg2022',400,7,0,450,12],
-    ['nishemani-hg2022',400,3,2,230,82]
+    ['express-boat-hg2022',100,0,4,20,41,2.75,37.895],
+    ['safari-hg2022',200,1,2,105,41,13.2,68.030],
+    ['sdb-200-hg2022',200,9,0,240,6,14.6,147.130],
+    ['sdb-200-core2022',200,9,0,240,6,22.6,141.880],
+    ['jump-shuttle-hg2022',200,3,3,105,115,2,74.390],
+    ['yacht-hg2022',200,1,1,90,22,16,69.479],
+    ['yacht-core2022',200,1,1,90,22,21,67.315],
+    ['gazelle-hg2022',400,5,5,570,130,18.78,216.472],
+    ['gazelle-core2022',400,6,5,540,128,33.68,275.390],
+    ['fleet-courier-hg2022',400,5,5,380,230,5,274.250],
+    ['laboratory-hg2022',360,2,2,180,82,22,127.395],
+    ['laboratory-core2022',400,2,2,180,82,3,152.495],
+    ['patrol-corvette-hg2022',400,4,3,300,122,43,198.260],
+    ['patrol-corvette-core2022',400,4,3,405,125,33,205.260],
+    ['donosev-hg2022',400,3,3,210,124,21,181.555],
+    ['donosev-core2022',400,2,3,210,124,25,183.555],
+    ['dragon-hg2022',400,7,0,450,12,20,307.850],
+    ['nishemani-hg2022',400,3,2,230,82,45.5,180.860]
   ];
-  for(const [id,tons,m,j,power,fuel] of cases){
+  for(const [id,tons,m,j,power,fuel,cargo,rawMCr] of cases){
     const entry=getExamples().find(x=>x.id===id);
     assert.ok(entry,id); assert.equal(entry.tons,tons,id);
     const d=createExample(id), e=evaluateDesign(d);
@@ -131,9 +136,15 @@ test('remaining approved stock designs preserve principal source inputs and expo
     assert.equal(d.inputs['Main!G24'],j?'Jump '+j:'None',id);
     assert.equal(d.autoPower,false,id); assert.equal(e.totals.tonnage,tons,id);
     assert.equal(e.totals.powerGenerated,power,id);
-    if(fuel!==null) assert.equal(e.totals.fuelTons,fuel,id);
-    assert.ok(Number.isFinite(e.totals.constructionCostCr),id+' cost');
-    assert.ok(Number.isFinite(e.totals.cargoTons),id+' cargo');
+    assert.equal(e.totals.fuelTons,fuel,id);
+    near(e.totals.constructionCostCr,rawMCr*1e6);
+    near(e.totals.cargoTons,cargo);
+    near(e.totals.costCr,rawMCr*1e6*(id==='nishemani-hg2022'?1:0.9));
+    // Both source Patrol Corvettes carry a TL15 vehicle on a TL12 ship.
+    // Retain that explicit conflict; no other error is accepted as stock data.
+    const errors=e.diagnostics.filter(x=>x.severity==='error').map(x=>[x.code,x.field]).sort();
+    assert.deepEqual(errors,id.startsWith('patrol-corvette-')?
+      [['SOURCE_CONSTRAINT','Main!D233'],['TECH_LEVEL','Main!D4']]:[],id);
     assert.equal(d.customComponents.length,0,id);
     assert.deepEqual(importDesign(exportDesign(d)),d,id);
     assert.doesNotMatch(exportDesign(d),/drive\.google|docs\.google|\/workspace\/|file_id/);
