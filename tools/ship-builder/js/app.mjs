@@ -37,6 +37,12 @@ const projectionValue = row => {
   if (row.unit === 'Cr' && finite(row.value)) return money(row.value);
   return row.unit === 'MCr' ? 'MCr ' + value : value + ' ' + unitText(row.unit);
 };
+const lifeSupportEndurance = (totals, lifeSupport = {}) => {
+  if (finite(totals.lssEnduranceDays)) return fmt(totals.lssEnduranceDays) + ' days';
+  if (totals.lssDailyUse !== 0) return 'Unresolved';
+  if (lifeSupport.awakePeople > 0 || lifeSupport.frozenPeople > 0) return 'No draw on stores';
+  return lifeSupport.awakePeople === 0 && lifeSupport.frozenPeople === 0 ? 'No occupants counted' : 'Unresolved';
+};
 const api = createShipApi();
 let view;
 let activeSection = 'worksheet';
@@ -165,8 +171,10 @@ function inputFor(control, value, id, change, busy) {
       if (choice) change(choice.value);
     });
   } else if (control.type === 'checkbox') {
-    input = node('input'); input.type = 'checkbox'; input.checked = value === true;
-    input.addEventListener('change', () => change(input.checked));
+    const checkedValue=Object.hasOwn(control,'checkedValue') ? control.checkedValue : true;
+    const uncheckedValue=Object.hasOwn(control,'uncheckedValue') ? control.uncheckedValue : false;
+    input = node('input'); input.type = 'checkbox'; input.checked = value === checkedValue;
+    input.addEventListener('change', () => change(input.checked ? checkedValue : uncheckedValue));
   } else {
     input = node('input'); input.type = control.type === 'number' ? 'number' : 'text';
     input.value = value == null ? '' : String(value);
@@ -533,7 +541,7 @@ function metric(label, value, negative = false) {
 
 function renderTotals() {
   const totals = view.evaluation.totals || {};
-  const ratePrefix = finite(view.design.ratePeriodDays) && view.design.ratePeriodDays !== 30 ? fmt(view.design.ratePeriodDays) + '-day rate-period' : 'Monthly';
+  const ratePrefix = finite(view.design.ratePeriodDays) && view.design.ratePeriodDays !== 28 ? fmt(view.design.ratePeriodDays) + '-day rate-period' : 'Monthly';
   const strip = $('compact-summary'); strip.replaceChildren();
   for (const [label, value, negative] of [
     ['Hull', fmt(totals.tonnage) + ' dT', false],
@@ -600,17 +608,19 @@ function renderLifeSupport(totals) {
   const carried = node('div', undefined, 'lss-stock');
   carried.append(node('span', 'Carried / internal capacity', 'metric-label'), node('strong', fmt(totals.lssCarried) + ' / ' + fmt(totals.lssInternalCapacity) + ' units', 'metric-value'));
   target.append(carried);
-  const endurance = finite(totals.lssEnduranceDays) ? fmt(totals.lssEnduranceDays) + ' days'
-    : totals.lssDailyUse === 0 ? 'No occupants counted' : 'Unresolved';
+  const lifeSupport=view.evaluation.lifeSupport || {};
+  const hasBiosphereOffset=finite(lifeSupport.biosphereDailyOffset)&&lifeSupport.biosphereDailyOffset>0;
+  const endurance = lifeSupportEndurance(totals,lifeSupport);
   const list = node('dl', undefined, 'metrics');
   list.append(
     metric('Internal stowage', fmt(totals.lssInternalUnits) + ' units'),
     metric('Cargo overflow', fmt(totals.lssCargoUnits) + ' units · ' + fmt(totals.lssCargoTons) + ' dT'),
+    ...(hasBiosphereOffset ? [metric('Gross demand',fmt(lifeSupport.grossDailyUse)+' units/day'),metric('Biosphere offset',fmt(lifeSupport.biosphereDailyOffset)+' units/day')] : []),
     metric('Daily use', fmt(totals.lssDailyUse) + ' units/day'),
     metric('Endurance', endurance),
     metric(finite(view.design.lssUnitPriceCr) ? 'Stores value at Cr ' + fmt(view.design.lssUnitPriceCr) + '/LSS' : 'Retail stock value', money(totals.lssStockValueCr)),
   );
-  target.append(list, node('p', 'Endurance uses the current crew and passenger complement. Supply stock value is separate from ship construction cost.', 'help'), node('span', 'Cluster Truck, p14', 'source'));
+  target.append(list, node('p', (hasBiosphereOffset?'Daily use and endurance include the biosphere offset; no inventory is added.':'Endurance uses the current crew and passenger complement.')+' Supply stock value is separate from ship construction cost.', 'help'), node('span', 'Cluster Truck, p14', 'source'));
 }
 
 function renderIssues() {
@@ -673,7 +683,7 @@ function renderPrintSheet() {
   const status = {checked:'Checked within implemented alpha rules',review:'Review required — see checks',invalid:'Incomplete or invalid — see checks'}[evaluation.status] || 'Unresolved construction';
   const configuration=sourceValue('Main!G5','configuration'), techLevel=sourceValue('Main!D4','techLevel');
   header.append(node('p', [configuration === undefined ? '' : String(configuration),fmt(totals.tonnage) + ' dTons',finite(techLevel) ? 'TL ceiling ' + fmt(techLevel) : '',status].filter(Boolean).join(' · '), 'print-subtitle'));
-  const ratePrefix=finite(design.ratePeriodDays)&&design.ratePeriodDays!==30 ? fmt(design.ratePeriodDays)+'-day rate-period' : 'Monthly';
+  const ratePrefix=finite(design.ratePeriodDays)&&design.ratePeriodDays!==28 ? fmt(design.ratePeriodDays)+'-day rate-period' : 'Monthly';
   header.append(node('p','Ship price MCr ' + mcr(totals.costCr) + ' · ' + ratePrefix + ' maintenance ' + money(totals.maintenanceCr) + ' · ' + ratePrefix + ' mortgage ' + money(totals.monthlyMortgageCr),'print-facts'));
   header.append(node('p','Power ' + fmt(totals.powerGenerated) + ' generated / ' + fmt(totals.powerRequired) + ' required / ' + fmt(totals.powerRemaining) + ' remaining · Fuel ' + fmt(totals.fuelTons) + ' dT · Construction ' + fmt(totals.usedTons) + ' dT','print-facts'));
   sheet.append(header);
@@ -741,12 +751,15 @@ function renderPrintSheet() {
   }
   const suppliesAndQuirks = node('div', undefined, 'print-grid');
   const supplies = panel('Life support supplies');
-  const endurance = finite(totals.lssEnduranceDays) ? fmt(totals.lssEnduranceDays) + ' days' : totals.lssDailyUse === 0 ? 'No occupants counted' : 'Unresolved';
+  const lifeSupport=evaluation.lifeSupport || {};
+  const hasBiosphereOffset=finite(lifeSupport.biosphereDailyOffset)&&lifeSupport.biosphereDailyOffset>0;
+  const endurance = lifeSupportEndurance(totals,lifeSupport);
   supplies.append(rows([
     ['Carried / internal capacity',fmt(totals.lssCarried) + ' / ' + fmt(totals.lssInternalCapacity) + ' LSS'],
     ['Internal stores',fmt(totals.lssInternalUnits) + ' LSS'],['Cargo stores',fmt(totals.lssCargoUnits) + ' LSS · ' + fmt(totals.lssCargoTons) + ' dT'],
-    ['Consumption',fmt(totals.lssDailyUse) + ' LSS/day'],['Endurance',endurance],[finite(design.lssUnitPriceCr) ? 'Stores value at Cr ' + fmt(design.lssUnitPriceCr) + '/LSS' : 'Retail stock value',money(totals.lssStockValueCr)],
-  ]),node('p','Endurance uses the current complement. Stores value is separate from ship cost. Cluster Truck p14.','print-small'));
+    ...(hasBiosphereOffset ? [['Gross demand',fmt(lifeSupport.grossDailyUse)+' LSS/day'],['Biosphere offset',fmt(lifeSupport.biosphereDailyOffset)+' LSS/day']] : []),
+    [hasBiosphereOffset?'Net draw':'Consumption',fmt(totals.lssDailyUse) + ' LSS/day'],['Endurance',endurance],[finite(design.lssUnitPriceCr) ? 'Stores value at Cr ' + fmt(design.lssUnitPriceCr) + '/LSS' : 'Retail stock value',money(totals.lssStockValueCr)],
+  ]),node('p',(hasBiosphereOffset?'Biosphere offset reduces draw; no inventory is added.':'Endurance uses the current complement.')+' Stores value is separate from ship cost. Cluster Truck p14.','print-small'));
   const quirks = panel('Ship quirks');
   const quirkControl = controls.find(control => control.type === 'quirks');
   const quirkOptions = quirkControl?.options || [];
@@ -818,8 +831,10 @@ function renderPrintSheet() {
   const coverage = evaluation.coverage || catalogue.coverage || {};
   const implemented = (coverage.implemented || coverage.covered || []).map(coverageText).filter(Boolean);
   const constructionScope=implemented.find(text=>/\b(?:d?tons?)\b|\bTL\d/i.test(text))||implemented[0]||'Implemented construction rules only';
-  scope.append(node('p',sourceCredit + ' Ship Builder ' + (catalogue.version || 'Alpha') + '.', 'source-credit'),
-    node('p','Alpha · ' + constructionScope.replace(/[.;]\s*$/,'') + '. Checked status covers implemented rules. Scope, sources and Traveller Tools corrections are on screen.'));
+  const scopeLine=node('p');
+  scopeLine.append(node('strong',sourceCredit + ' Ship Builder ' + (catalogue.version || 'Alpha') + '. ', 'source-credit'),
+    node('span','Alpha · ' + constructionScope.replace(/[.;]\s*$/,'') + '. Scope, sources and Traveller Tools corrections are on screen.'));
+  scope.append(scopeLine);
   sheet.append(scope);
   $('print-output').classList.add('structured-ready');
 }

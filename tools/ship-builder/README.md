@@ -33,17 +33,23 @@ One actual crew/passenger complement drives salaries, occupancy, consumables and
 **Cluster Truck, p14** provides physical Life Support Supplies:
 
 - Internal capacity: four LSS per hull ton.
-- Consumption: one LSS per awake person per day; 0.1 per frozen person.
+- Base demand: one LSS per awake person per day; 0.1 per frozen person.
 - Additional stores: 100 LSS per cargo ton.
-- Default reference price: Cr150/LSS, editable for an agreed purchase price.
+- Default price reference: Cr150 per LSS bought singly, editable for the actual agreed purchase price.
 
-Full internal stores or a manual total load can be selected. Overflow reduces cargo space. The final sheet shows carried stores, internal and cargo allocations, daily use, endurance and stock value. With nobody aboard, endurance is left uncomputed.
+Full internal stores or a manual total load can be selected. Overflow reduces cargo space. The final sheet shows carried stores, internal and cargo allocations, net daily use, endurance and stock value. Zero stock draw has no finite depletion time; it does not create additional inventory.
 
-Support expense separates **installed accommodation overhead** from **actual-person consumables**. Core mode uses the relevant person charges; LSS mode replaces those charges with daily consumption × accounting days × unit price. Cabin overhead remains. Stock value is neither construction price nor an automatic initial-fill/refill charge.
+Support expense separates **installed accommodation overhead** from **actual-person consumables**. The LSS checkbox selects LSS accounting; unchecked uses Core person charges. LSS mode replaces those charges with net daily stock draw × accounting days × unit price. Cabin overhead remains in either mode. Stock value is neither construction price nor an automatic initial-fill/refill charge.
 
-For example, four standard rooms with three awake people cost Cr7,000 per base period under Core accounting. At Cr150/LSS over 30 days, LSS mode costs Cr17,500: Cr4,000 overhead plus Cr13,500 consumed supplies. These are alternative budgets, not cumulative charges.
+New designs use a **28-day operating month**: accounting days and rate-period days both default to 28. Both remain editable. Existing explicit periods are preserved, including 30-day saves; schema-1 migration retains its previous 30-day convention.
 
-Accounting days and rate-period days default to 30 as an explicit assumption; 28-day periods can be entered. Alien accommodation, biosphere and station integrations have visible source notes and review diagnostics where their interaction requires interpretation. Port fees, reactor-fuel purchases and elapsed-time campaign transactions are not automatically posted.
+For example, four standard rooms with three awake people and no biosphere cost Cr7,000 per base period under Core accounting. At Cr150/LSS over 28 days, LSS mode costs **Cr16,600**: Cr4,000 overhead plus Cr12,600 for 84 LSS. These are alternative budgets, not cumulative charges.
+
+An operating **biosphere supports two awake sophonts per ton**, including crew and passengers: up to two LSS per day, or **56 LSS over a 28-day month**. The physical benefit applies in both accounting modes and is capped at actual awake demand. Frozen occupants remain on their normal consumption rate; unused biosphere capacity does not accumulate stores. Core mode also removes Cr1,000 per covered awake person per rate period, prorated by days. LSS mode prices the remaining net units. This explicitly broadens High Guard p59’s passenger wording as the agreed integration. Unit price affects LSS expenses and stock valuation, including when set to zero; it never changes biosphere output.
+
+**Cluster Truck p14** allows negotiated reductions of 5% per positive Effect on an Average (8+) Persuade or applicable Broker check. It provides no fixed bulk LSS price. The builder keeps the single-unit Cr150 reference and accepts an entered negotiated price; it does not invent a bulk discount or roll a purchasing check.
+
+Alien accommodation, biosphere and station integrations retain visible source notes and review diagnostics where interpretation is involved. Port fees, reactor-fuel purchases and elapsed-time campaign transactions are not automatically posted.
 
 ### Quirks
 

@@ -10,6 +10,13 @@ test('fresh designs and catalogue data are independent mutable copies',()=>{
   const cat=getCatalogue();cat.stages[0].controls.length=0;assert.ok(getCatalogue().stages[0].controls.length>0);
   assert.equal(evaluateDesign(second).status,'checked');
 });
+test('new source and synthetic designs use 28-day months while explicit periods are preserved',()=>{
+  for(const design of [createDesign(),createDesign({schemaVersion:2,inputs:{}}),...getExamples().map(example=>createExample(example.id))]) assert.deepEqual([design.accountingDays,design.ratePeriodDays],[28,28],design.name);
+  for(const options of [{accountingDays:30,ratePeriodDays:30},{inputs:{},accountingDays:14,ratePeriodDays:28}]){
+    const design=createDesign(options);assert.equal(design.accountingDays,options.accountingDays);assert.equal(design.ratePeriodDays,options.ratePeriodDays);
+    assert.deepEqual(importDesign(exportDesign(design)),design);
+  }
+});
 test('example identities are explicit and the empty workbook is an unfinished design',()=>{
   assert.deepEqual(getExamples().map(x=>x.id),['merchant-200','blank-100','courier-200','small-craft-25','advanced-400','harrier-hg2022','ruguelka-corsair-hg2022']);
   assert.throws(()=>createExample('unknown'),/Unknown/);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createShipApi,STORE_KEY} from '../js/api.mjs';
+import {createShipApi,formatStatblock,STORE_KEY} from '../js/api.mjs';
 
 function memory(initial={}) {
   const map = new Map(Object.entries(initial));
@@ -150,11 +150,64 @@ test('final text shows effective quirk modifiers and carried LSS without negativ
   assert.match(text,/Carried: 1,050 LSS/);assert.match(text,/Cargo stores: 250 LSS \(2\.5 dTons\)/);
   assert.match(text,/Well maintained/);assert.doesNotMatch(text,/ -0(?:\D|$)/);
 });
+test('Use LSS maps the existing Core/LSS modes and persists without changing physical stores',async()=>{
+  const storage=memory(),instance=api(storage);
+  instance.setField('lssUnitPriceCr',150);
+  const control=()=>instance.getView().catalogue.stages.find(stage=>stage.id==='life-support').controls.find(item=>item.field==='consumablesMode');
+  const original=instance.getView().evaluation.totals;
+  assert.deepEqual([instance.getView().design.accountingDays,instance.getView().design.ratePeriodDays],[28,28]);
+  assert.deepEqual([control().type,control().label,control().value,control().checkedValue,control().uncheckedValue],['checkbox','Use LSS','core','lss','core']);
+  assert.match(control().help,/Core mode selected/);
+  assert.equal(original.monthlyLifeSupportCr,7000);
+  instance.setField('consumablesMode',control().checkedValue);
+  assert.match(control().help,/LSS mode selected/);
+  assert.equal(instance.getView().evaluation.totals.monthlyLifeSupportCr,16600);
+  for(const key of ['lssCarried','lssInternalCapacity','lssCargoTons','lssDailyUse','lssEnduranceDays','lssStockValueCr']) assert.equal(instance.getView().evaluation.totals[key],original[key],key);
+  assert.match(instance.getStatblock(),/Use LSS: Yes — LSS consumption × unit price/);
+  await instance.saveDesign();
+  const id=instance.listSaved()[0].id,reloaded=api(storage);reloaded.loadDesign(id);
+  assert.equal(reloaded.getView().design.consumablesMode,'lss');
+  assert.equal(reloaded.getView().evaluation.totals.monthlyLifeSupportCr,16600);
+  assert.equal(JSON.parse(reloaded.exportDesign()).consumablesMode,'lss');
+  reloaded.setField('consumablesMode',control().uncheckedValue);await reloaded.saveDesign();
+  instance.refreshSaved();instance.loadDesign(id);
+  assert.equal(instance.getView().design.consumablesMode,'core');
+  assert.equal(instance.getView().evaluation.totals.monthlyLifeSupportCr,7000);
+  assert.equal(instance.getView().evaluation.totals.lssEnduranceDays,original.lssEnduranceDays);
+  assert.match(instance.getStatblock(),/Use LSS: No — Core person charges/);
+});
+test('explicit 30-day saved budgets and JSON retain their historical period and amount',async()=>{
+  const storage=memory(),instance=api(storage);
+  instance.setField('accountingDays',30);instance.setField('ratePeriodDays',30);
+  instance.setField('consumablesMode','lss');instance.setField('lssUnitPriceCr',150);
+  const before=instance.exportDesign();assert.equal(instance.getView().evaluation.totals.monthlyLifeSupportCr,17500);
+  await instance.saveDesign();const id=instance.listSaved()[0].id;
+  const reloaded=api(storage);assert.equal(reloaded.getView().design.accountingDays,28);
+  reloaded.loadDesign(id);assert.equal(reloaded.exportDesign(),before);
+  assert.deepEqual([reloaded.getView().design.accountingDays,reloaded.getView().design.ratePeriodDays],[30,30]);
+  assert.equal(reloaded.getView().evaluation.totals.monthlyLifeSupportCr,17500);
+  reloaded.newDesign();reloaded.importDesign(before);
+  assert.equal(reloaded.exportDesign(),before);assert.equal(reloaded.getView().evaluation.totals.monthlyLifeSupportCr,17500);
+  assert.match(reloaded.getStatblock(),/BUDGET · 30 DAYS/);assert.match(reloaded.getStatblock(),/30-day rate-period maintenance/);
+});
+test('life-support text distinguishes biosphere net draw from an empty complement',()=>{
+  const {design,catalogue,evaluation}=api().getView();
+  evaluation.totals.lssDailyUse=0;evaluation.totals.lssEnduranceDays=null;
+  Object.assign(evaluation.lifeSupport,{grossDailyUse:2,biosphereDailyOffset:2,dailyUse:0,enduranceDays:null,awakePeople:2,frozenPeople:0});
+  let text=formatStatblock(design,catalogue,evaluation);
+  assert.match(text,/Gross demand: 2 LSS\/day \| Biosphere offset: 2 LSS\/day/);
+  assert.match(text,/Daily consumption \(net\): 0 LSS \| Endurance: No draw on stores/);
+  assert.doesNotMatch(text,/Endurance: No occupants/);
+  Object.assign(evaluation.lifeSupport,{grossDailyUse:0,biosphereDailyOffset:0,awakePeople:0});
+  text=formatStatblock(design,catalogue,evaluation);
+  assert.match(text,/Daily consumption: 0 LSS \| Endurance: No occupants counted/);
+  assert.doesNotMatch(text,/Gross demand:|Biosphere offset:/);
+});
 test('selected-period payroll and support are not labelled monthly when prorated',()=>{
   const instance=api();instance.setField('accountingDays',14);instance.setField('ratePeriodDays',28);instance.setField('lssUnitPriceCr',100);
   const text=instance.getStatblock();
   assert.match(text,/BUDGET · 14 DAYS/);assert.match(text,/Payroll for 14 days: Cr7,500/);assert.match(text,/Support for 14 days: Cr3,500/);
-  assert.match(text,/28-day rate-period maintenance/);assert.doesNotMatch(text,/Monthly payroll|Monthly maintenance/);
+  assert.match(text,/Monthly maintenance/);assert.doesNotMatch(text,/Monthly payroll|Monthly support/);
   assert.match(text,/Stock value at Cr100\/LSS/);
 });
 test('source-backed extra control programs and additional duties survive text projection and export',()=>{

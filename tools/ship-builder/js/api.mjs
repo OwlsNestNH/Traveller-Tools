@@ -15,8 +15,14 @@ const presentBlocks = family => (family.blocks || []).filter(block => block.pres
 
 export function formatStatblock(design, catalogue, evaluation) {
   const t = evaluation.totals || {}, projection = evaluation.summaryProjection;
+  const lifeSupport=evaluation.lifeSupport || {};
+  const hasBiosphereOffset=Number.isFinite(lifeSupport.biosphereDailyOffset)&&lifeSupport.biosphereDailyOffset>0;
+  const endurance=Number.isFinite(t.lssEnduranceDays) ? number(t.lssEnduranceDays)+' days'
+    : t.lssDailyUse!==0 ? 'Unresolved'
+    : lifeSupport.awakePeople>0||lifeSupport.frozenPeople>0 ? 'No draw on stores'
+    : lifeSupport.awakePeople===0&&lifeSupport.frozenPeople===0 ? 'No occupants counted' : 'Unresolved';
   const period = Number.isFinite(design.accountingDays) ? `${number(design.accountingDays)} days` : 'month';
-  const ratePeriod = Number.isFinite(design.ratePeriodDays) && design.ratePeriodDays !== 30 ? `${number(design.ratePeriodDays)}-day rate-period` : 'Monthly';
+  const ratePeriod = Number.isFinite(design.ratePeriodDays) && design.ratePeriodDays !== 28 ? `${number(design.ratePeriodDays)}-day rate-period` : 'Monthly';
   const lines = [design.name || 'Untitled ship', `Ship Builder ${catalogue.version || 'Alpha'}`,
     `Source: ${catalogue.source?.title || 'MGT2 High Guard Worksheet'} ${catalogue.source?.version || '1.30.05'} (${catalogue.source?.modifiedDate || '2026-11-28'})`,
     `Status: ${evaluation.status === 'checked' ? 'Checked within the implemented construction rules' : evaluation.status}`,
@@ -40,7 +46,8 @@ export function formatStatblock(design, catalogue, evaluation) {
   if (Number.isFinite(t.lssCarried)) lines.push('', 'LIFE SUPPORT SUPPLIES (Cluster Truck, p. 14)',
     `Carried: ${number(t.lssCarried)} LSS | Internal capacity: ${number(t.lssInternalCapacity)} LSS`,
     `Internal stores: ${number(t.lssInternalUnits)} LSS | Cargo stores: ${number(t.lssCargoUnits)} LSS (${number(t.lssCargoTons)} dTons)`,
-    `Daily consumption: ${number(t.lssDailyUse)} LSS | Endurance: ${t.lssEnduranceDays === null ? 'No occupants entered' : number(t.lssEnduranceDays) + ' days'}`,
+    ...(hasBiosphereOffset ? [`Gross demand: ${number(lifeSupport.grossDailyUse)} LSS/day | Biosphere offset: ${number(lifeSupport.biosphereDailyOffset)} LSS/day (reduces draw; no inventory is added)`] : []),
+    `Daily consumption${hasBiosphereOffset?' (net)':''}: ${number(t.lssDailyUse)} LSS | Endurance: ${endurance}`,
     `${Number.isFinite(design.lssUnitPriceCr) ? `Stock value at Cr${number(design.lssUnitPriceCr)}/LSS` : 'Single-unit retail stock value'}: Cr${number(t.lssStockValueCr)} (separate from the ship construction price)`);
   lines.push('', 'CONSTRUCTION');
   for (const row of evaluation.ledger || []) lines.push(`${row.label}${row.detail ? ` — ${row.detail}` : ''}: ${number(row.tons)} dTons; Cr${number(row.costCr)}; ${number(row.power)} power${row.source ? ` [${row.source}]` : ''}`);

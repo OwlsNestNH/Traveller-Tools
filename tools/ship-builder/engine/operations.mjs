@@ -1,8 +1,8 @@
 import {DEFAULT_LSS_UNIT_PRICE_CR,LSS_SOURCE,summariseComplement} from './life-support.mjs';
 
 export {summariseComplement};
-export const DEFAULT_ACCOUNTING_DAYS = 30;
 export const CORE_MAINTENANCE_PERIOD_DAYS = 28;
+export const DEFAULT_ACCOUNTING_DAYS = CORE_MAINTENANCE_PERIOD_DAYS;
 export const SUPPORT_SOURCE = 'Core Rulebook Update 2022, p. 154; High Guard Update 2022, pp. 50–51';
 export const CREW_SOURCE = 'High Guard Update 2022, pp. 22–23, 28';
 
@@ -74,11 +74,9 @@ export function evaluateSupportBudget({complement=[],accommodation={},consumable
     coreFrozenConsumablesCr,coreConsumablesCr,lssUnitsUsed,lssConsumablesCr,consumablesCr,totalCr,
     accounting:{consumablesMode,accountingDays,ratePeriodDays,periodFraction,lssUnitPriceCr,
       sourceIntegration:'Core per-person supplies are combined with Core standard-room and High Guard accommodation overhead rates. In LSS mode, LSS-valued consumption replaces both awake-person and occupied-low-berth supplies charges.',
-      periodAssumption:ratePeriodDays === DEFAULT_ACCOUNTING_DAYS
-        ? 'Published periodic support rates are treated as one 30-day accounting month and prorated by days. Thirty days is an accounting assumption; the Core Maintenance Period is four weeks.'
-        : ratePeriodDays === CORE_MAINTENANCE_PERIOD_DAYS
-          ? 'Published periodic support rates use the Core four-week (28-day) Maintenance Period and are prorated by days.'
-          : `Published periodic support rates are assigned to a custom ${ratePeriodDays}-day period and prorated by days.`,
+      periodAssumption:ratePeriodDays === CORE_MAINTENANCE_PERIOD_DAYS
+        ? 'Published periodic support rates use the Core four-week (28-day) Maintenance Period and are prorated by days.'
+        : `Published periodic support rates are assigned to a custom ${ratePeriodDays}-day period and prorated by days.`,
       stockValueIncluded:false,initialFillIncluded:false,refillIncluded:false,
       expenseBasis:'Forecast supplies consumed during the period. Stock valuation and refill cash flows are separate; neither is added again to this consumption expense.',
       sources:[SUPPORT_SOURCE,...(consumablesMode === 'lss' ? [LSS_SOURCE] : [])]}};

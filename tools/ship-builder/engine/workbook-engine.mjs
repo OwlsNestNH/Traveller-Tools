@@ -17,7 +17,7 @@ const clone=structuredClone;
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 const manifest=new Map(CONTROLS.controls.map(c=>[`Main!${c.cell}`,c]));
 const topKeys=['schemaVersion','name','notes','inputs','quirks','lssLoadMode','lssUnits','consumablesMode','accountingDays','ratePeriodDays','lssUnitPriceCr','jumpPowerMode','autoPower','allowAdditionalAdvantages','customComponents','legacyExtras','additionalDuties','additionalFTLSoftware'];
-const defaults={schemaVersion:2,name:'Untitled ship',notes:'',inputs:{},quirks:[],lssLoadMode:'full',lssUnits:0,consumablesMode:'core',accountingDays:30,ratePeriodDays:30,lssUnitPriceCr:150,jumpPowerMode:'full',autoPower:true,allowAdditionalAdvantages:false,customComponents:[],legacyExtras:[],additionalDuties:[],additionalFTLSoftware:[]};
+const defaults={schemaVersion:2,name:'Untitled ship',notes:'',inputs:{},quirks:[],lssLoadMode:'full',lssUnits:0,consumablesMode:'core',accountingDays:28,ratePeriodDays:28,lssUnitPriceCr:150,jumpPowerMode:'full',autoPower:true,allowAdditionalAdvantages:false,customComponents:[],legacyExtras:[],additionalDuties:[],additionalFTLSoftware:[]};
 const exampleDuties=[{crewRow:348,role:'sensop'},{crewRow:349,role:'administrator'},{crewRow:349,role:'medic'},{crewRow:351,role:'maintenance'}];
 const legacyRooms={luxury:'Luxury Staterooms',high:'High Staterooms',standard:'Staterooms',double:'Staterooms, Double Occupancy',barracks:'Barracks',low:'Low Berths'};
 const ftlPrograms=new Map(Object.entries(MODEL.sheets.Computer.values).filter(([cell,value])=>/^A\d+$/.test(cell)&&typeof value==='string'&&/^(Jump|Hop|Skip) Control\/\d+$/.test(value)).map(([cell,value])=>[value,Number(cell.slice(1))]));
@@ -65,7 +65,7 @@ export function createDesign(options={}){
   if(options.schemaVersion===2||Object.hasOwn(options,'inputs'))return checked({...clone(defaults),...clone(options),schemaVersion:2});
   const modern=Object.fromEntries(Object.entries(options).filter(([key])=>topKeys.includes(key)&&!['name','notes','quirks','lssLoadMode','lssUnits','autoPower','customComponents'].includes(key)));
   const legacy=Object.fromEntries(Object.entries(options).filter(([key])=>!Object.hasOwn(modern,key)));
-  return checked({...migrateLegacy(legacyCreateDesign(legacy)),...(!Object.hasOwn(legacy,'crew')?{additionalDuties:clone(exampleDuties)}:{}),...modern});
+  return checked({...migrateLegacy(legacyCreateDesign(legacy)),accountingDays:defaults.accountingDays,ratePeriodDays:defaults.ratePeriodDays,...(!Object.hasOwn(legacy,'crew')?{additionalDuties:clone(exampleDuties)}:{}),...modern});
 }
 export function importDesign(json){if(typeof json!=='string'||json.length>1000000)throw new TypeError('Import must be a JSON string of at most 1 MB.');let value;try{value=JSON.parse(json);}catch{throw new TypeError('The file is not valid JSON.');}return checked(value);}
 export function exportDesign(design){return JSON.stringify(checked(design),null,2);}
@@ -80,7 +80,7 @@ export function getExamples(){return [
 export function createExample(id){
   const published=getPublishedExample(id);if(published)return createDesign(published);
   if(id==='merchant-200')return createDesign();
-  if(['blank-100','courier-200'].includes(id)){const d=migrateLegacy(legacyCreateExample(id));if(id==='courier-200')d.additionalDuties=clone(exampleDuties);return checked(d);}
+  if(['blank-100','courier-200'].includes(id)){const d=migrateLegacy(legacyCreateExample(id));d.accountingDays=defaults.accountingDays;d.ratePeriodDays=defaults.ratePeriodDays;if(id==='courier-200')d.additionalDuties=clone(exampleDuties);return checked(d);}
   if(id==='small-craft-25')return createDesign({schemaVersion:2,name:'Small craft',inputs:{'Main!D4':8,'Main!G4':25,'Main!G19':'Thrust 1','Main!E30':'Fusion (TL 8)','Main!F53':'Cockpit','Main!B348':1,'Main!F348':'Acceleration Seats','Main!H385':1},notes:'Synthetic 25-ton small-craft starting point.'});
   if(id==='advanced-400'){const d=createDesign();d.name='Advanced starting point';Object.assign(d.inputs,{'Main!D4':16,'Main!G4':400,'Main!F8':'Molecular Bonded','Main!I8':1,'Main!E30':'Fusion (TL 15)'});return checked(d);}
   throw new TypeError('Unknown ship example.');
@@ -208,10 +208,10 @@ function context(input){
   cache.set(key,result);if(cache.size>4)cache.delete(cache.keys().next().value);return result;
 }
 const operationControls=d=>[
-  {field:'consumablesMode',label:'Consumables budget',type:'select',value:d.consumablesMode,options:[{value:'core',label:'Core person charges'},{value:'lss',label:'LSS consumption × unit price'}],help:'These are alternatives. Cabin overhead is charged once in either mode; stored inventory value is separate.',source:'Core Update 2022 p154; Cluster Truck p14; documented accounting option'},
-  {field:'accountingDays',label:'Budget duration',type:'number',value:d.accountingDays,min:1,max:3650,step:1,unit:'days',help:'30 days is the default accounting assumption. Use 28 for a four-week period.'},
-  {field:'ratePeriodDays',label:'Core rate period',type:'number',value:d.ratePeriodDays,min:1,max:3650,step:1,unit:'days',help:'Periodic cabin, crew and Core consumables rates are prorated to the budget duration. Default 30; use 28 for four weeks.'},
-  {field:'lssUnitPriceCr',label:'LSS unit price',type:'number',value:d.lssUnitPriceCr,min:0,max:1000000,step:1,unit:'Cr/LSS',help:'Cr150 is the single-unit retail reference. Enter an agreed purchase price explicitly; no bulk discount is assumed.',source:'Cluster Truck p14'}
+  {field:'consumablesMode',label:'Use LSS',type:'checkbox',value:d.consumablesMode,checkedValue:'lss',uncheckedValue:'core',options:[{value:'core',label:'No — Core person charges'},{value:'lss',label:'Yes — LSS consumption × unit price'}],help:(d.consumablesMode==='lss'?'LSS mode selected. Uncheck for Core person charges.':'Core mode selected. Check for LSS consumption × unit price.')+' Cabin overhead applies once; carried stores and endurance remain visible.',source:'Core Update 2022 p154; Cluster Truck p14; documented accounting option'},
+  {field:'accountingDays',label:'Budget duration',type:'number',value:d.accountingDays,min:1,max:3650,step:1,unit:'days',help:'New designs use a 28-day month. Saved designs retain their chosen period.'},
+  {field:'ratePeriodDays',label:'Core rate period',type:'number',value:d.ratePeriodDays,min:1,max:3650,step:1,unit:'days',help:'Periodic cabin, crew and Core consumables rates are prorated to the budget duration. Default: 28 days.'},
+  {field:'lssUnitPriceCr',label:'LSS unit price',type:'number',value:d.lssUnitPriceCr,min:0,max:1000000,step:1,unit:'Cr/LSS',help:'Cr150 is the single-unit retail reference. No fixed bulk rate is listed; negotiation can reduce it by 5% per positive Effect. Enter the agreed price.',source:'Cluster Truck p14'}
 ];
 export function getCatalogue(input=createDesign()){
   const {d,w}=context(input);const catalogue=buildWorkbookCatalogue(d,w);

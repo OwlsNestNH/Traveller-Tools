@@ -47,7 +47,7 @@ test('dynamic role labels are read from the selected profile rather than fixed r
 test('LSS accounting replaces personal charges and does not charge initial inventory again',()=>{
   const {result:r}=build(merchant,{consumablesMode:'lss',accountingDays:20,lssUnitPriceCr:200,loadMode:'manual',units:1000});
   assert.equal(r.supportBudget.lssUnitsUsed,60);assert.equal(r.supportBudget.lssConsumablesCr,12000);
-  assert.equal(r.supportBudget.coreConsumablesCr,0);near(r.supportBudget.totalCr,44000/3);
+  assert.equal(r.supportBudget.coreConsumablesCr,0);near(r.supportBudget.totalCr,12000+4000*20/28);
   assert.equal(r.lifeSupport.stockValueCr,200000);assert.equal(r.lifeSupport.cargoTons,2);
   assert.equal(r.supportBudget.accounting.initialFillIncluded,false);
 });
@@ -142,29 +142,93 @@ test('migrated weapon overflow adds factual mounts once without creating crew or
   assert.equal(r.facts.complementSummary.totalPeople,0);assert.equal(r.salaryCr,0);
 });
 
-test('biosphere support is based on two passengers per installed ton and preserves room overhead',()=>{
+test('biosphere support uses two awake sophonts per installed ton and preserves Core room overhead',()=>{
   const {result:r}=build({'Main!B366':4,'Main!F366':'Staterooms','Main!D311':'Biosphere','Main!I311':4});
   assert.equal(r.facts.supportModifiers.biosphereTons,2);assert.equal(r.facts.supportModifiers.biosphereCapacity,4);
   assert.equal(r.supportBudget.grossSupportCr,8000);assert.equal(r.supportBudget.totalCr,4000);
-  assert.equal(r.supportBudget.accounting.biosphere.coveredAwakePassengers,4);
+  assert.equal(r.supportBudget.accounting.biosphere.coveredAwakePeople,4);
   assert.equal(r.supportBudget.accounting.biosphere.creditCr,4000);
-  assert.equal(r.lifeSupport.dailyUse,4);
+  assert.equal(r.lifeSupport.grossDailyUse,4);assert.equal(r.lifeSupport.dailyUse,0);
   assert.ok(r.diagnostics.some(row=>row.code==='BIOSPHERE_SUPPORT_INTEGRATION'));
 });
 
-test('the printed passenger biosphere discount is not silently extended to crew',()=>{
+test('the explicitly agreed biosphere integration also supports awake crew',()=>{
   const {result:r}=build({...merchant,'Main!D311':'Biosphere','Main!I311':4});
-  assert.equal(r.supportBudget.accounting.biosphere.coveredAwakePassengers,0);
-  assert.equal(r.supportBudget.totalCr,7000);assert.equal(r.lifeSupport.dailyUse,3);
+  assert.equal(r.supportBudget.accounting.biosphere.coveredAwakePeople,3);
+  assert.equal(r.supportBudget.totalCr,4000);assert.equal(r.lifeSupport.dailyUse,0);
+  assert.match(r.supportBudget.accounting.biosphere.integration,/including crew and passengers/);
 });
 
-test('LSS-mode biosphere credit is monetary and does not invent a physical replenishment rate',()=>{
+test('each biosphere ton supplies 56 LSS per 28-day month without a second financial credit',()=>{
   const {result:r}=build({'Main!B366':4,'Main!F366':'Staterooms','Main!D311':'Biosphere','Main!I311':4},
     {consumablesMode:'lss'});
-  assert.equal(r.supportBudget.grossSupportCr,22000);assert.equal(r.supportBudget.totalCr,4000);
-  assert.equal(r.supportBudget.lssUnitsUsed,120);assert.equal(r.lifeSupport.dailyUse,4);
+  assert.equal(r.supportBudget.grossSupportCr,20800);assert.equal(r.supportBudget.totalCr,4000);
+  assert.equal(r.supportBudget.grossLSSUnitsUsed,112);assert.equal(r.lifeSupport.grossDailyUse,4);
+  const allowance=r.supportBudget.accounting.biosphere;
+  assert.equal(allowance.monthlyLSSCapacity,112);assert.equal(allowance.monthDays,28);
+  assert.equal(allowance.creditCr,16800);assert.equal(allowance.lssUnitsOffset,112);
+  assert.equal(r.supportBudget.lssUnitsUsed,0);assert.equal(r.lifeSupport.dailyUse,0);
+  assert.equal(r.lifeSupport.enduranceDays,null);
   assert.equal(r.lifeSupport.carried,800);assert.equal(r.lifeSupport.stockValueCr,120000);
-  assert.equal(r.supportBudget.accounting.biosphere.physicalLSSDrawUnchanged,true);
+  assert.equal(allowance.physicalLSSDrawUnchanged,false);
+  assert.equal(r.supportBudget.cabinOverheadCr,4000);
+});
+
+test('biosphere output and net endurance are independent of price, period duration and accounting mode',()=>{
+  const input={'Main!B366':3,'Main!F366':'Staterooms','Main!D311':'Biosphere','Main!I311':2};
+  const full=build(input,{consumablesMode:'lss',lssUnitPriceCr:100}).result;
+  const half=build(input,{consumablesMode:'lss',lssUnitPriceCr:100,accountingDays:14}).result;
+  assert.equal(full.supportBudget.accounting.biosphere.lssUnitsOffset,56);
+  assert.equal(half.supportBudget.accounting.biosphere.lssUnitsOffset,28);
+  assert.equal(full.supportBudget.accounting.biosphere.creditCr,5600);
+  assert.equal(half.supportBudget.accounting.biosphere.creditCr,2800);
+  assert.equal(half.supportBudget.totalCr,full.supportBudget.totalCr/2);
+  assert.equal(half.lifeSupport.dailyUse,full.lifeSupport.dailyUse);
+  assert.equal(half.lifeSupport.enduranceDays,full.lifeSupport.enduranceDays);
+  assert.equal(full.lifeSupport.dailyUse,1);assert.equal(full.lifeSupport.enduranceDays,800);
+  for(const settings of [{consumablesMode:'core'},
+    {consumablesMode:'lss',lssUnitPriceCr:0},
+    {consumablesMode:'lss',lssUnitPriceCr:150,accountingDays:30,ratePeriodDays:30}]) {
+    const other=build(input,settings).result;
+    assert.equal(other.lifeSupport.dailyUse,1);assert.equal(other.lifeSupport.biosphereDailyOffset,2);
+    assert.equal(other.lifeSupport.enduranceDays,800);
+  }
+});
+
+test('biosphere capacity includes awake crew but cannot offset frozen-person supplies',()=>{
+  const {result:r}=build({...merchant,'Main!B366':1,'Main!F366':'Staterooms',
+    'Main!B368':10,'Main!F368':'Low Berths','Main!D311':'Biosphere','Main!I311':20},
+    {consumablesMode:'lss',lssUnitPriceCr:10});
+  assert.equal(r.facts.supportModifiers.biosphereCapacity,20);
+  assert.equal(r.supportBudget.accounting.biosphere.coveredAwakePeople,4);
+  assert.equal(r.supportBudget.accounting.biosphere.monthlyLSSCapacity,560);
+  assert.equal(r.supportBudget.accounting.biosphere.lssUnitsOffset,112);
+  assert.equal(r.supportBudget.accounting.biosphere.creditCr,1120);
+  assert.equal(r.lifeSupport.grossDailyUse,5);assert.equal(r.lifeSupport.dailyUse,1);
+  assert.equal(r.supportBudget.lssUnitsUsed,28);assert.equal(r.supportBudget.lssConsumablesCr,280);
+});
+
+test('biosphere savings stop at consumption and never add stores or negative costs',()=>{
+  const {result:r}=build({'Main!B366':1,'Main!F366':'Staterooms','Main!D311':'Biosphere','Main!I311':2},
+    {consumablesMode:'lss',lssUnitPriceCr:10,loadMode:'manual',units:7});
+  assert.equal(r.supportBudget.accounting.biosphere.monthlyLSSCapacity,56);
+  assert.equal(r.supportBudget.accounting.biosphere.lssUnitsOffset,28);
+  assert.equal(r.supportBudget.accounting.biosphere.creditCr,280);
+  assert.equal(r.supportBudget.lssConsumablesCr,0);assert.equal(r.supportBudget.lssUnitsUsed,0);
+  assert.equal(r.supportBudget.totalCr,1000);
+  assert.equal(r.lifeSupport.awakePeople,1);assert.equal(r.lifeSupport.dailyUse,0);
+  assert.equal(r.lifeSupport.enduranceDays,null);assert.equal(r.lifeSupport.carried,7);
+  assert.equal(r.lifeSupport.stockValueCr,70);
+});
+
+test('zero-priced LSS retains the same finite biosphere output',()=>{
+  const {result:r}=build({'Main!B366':2,'Main!F366':'Staterooms','Main!D311':'Biosphere','Main!I311':2},
+    {consumablesMode:'lss',lssUnitPriceCr:0});
+  assert.equal(r.supportBudget.accounting.biosphere.creditCr,0);
+  assert.equal(r.supportBudget.accounting.biosphere.lssUnitsOffset,56);
+  assert.equal(r.supportBudget.lssConsumablesCr,0);
+  assert.equal(r.lifeSupport.dailyUse,0);assert.equal(r.lifeSupport.enduranceDays,null);
+  assert.equal(r.diagnostics.some(row=>row.code==='BIOSPHERE_LSS_PRICE_REQUIRED'),false);
 });
 
 test('control-centre stations apply the source-selected fifty percent Core support reduction',()=>{
@@ -177,9 +241,9 @@ test('control-centre stations apply the source-selected fifty percent Core suppo
 
 test('station LSS budgets reduce overhead rather than halving explicitly counted consumption',()=>{
   const {result:r}=build({...merchant,'Main!F53':'Control Centre'},{consumablesMode:'lss'});
-  assert.equal(r.supportBudget.cabinOverheadCr,2000);assert.equal(r.supportBudget.lssConsumablesCr,13500);
-  assert.equal(r.supportBudget.totalCr,15500);assert.equal(r.lifeSupport.dailyUse,3);
-  assert.equal(r.supportBudget.lssUnitsUsed,90);
+  assert.equal(r.supportBudget.cabinOverheadCr,2000);assert.equal(r.supportBudget.lssConsumablesCr,12600);
+  assert.equal(r.supportBudget.totalCr,14600);assert.equal(r.lifeSupport.dailyUse,3);
+  assert.equal(r.supportBudget.lssUnitsUsed,84);
   assert.ok(r.diagnostics.some(row=>row.code==='STATION_LSS_INTEGRATION'));
 });
 

@@ -11,9 +11,9 @@ const recommendations=options=>evaluateCrewRecommendations({hullTons:200,driveAn
 test('Core support charges four rooms plus three awake people: Cr7,000, including the spare room',()=>{
   const result=evaluateSupportBudget({complement:[crew(3)],accommodation:{standardStaterooms:4}});
   assert.equal(result.cabinOverheadCr,4000);assert.equal(result.coreConsumablesCr,3000);assert.equal(result.totalCr,7000);
-  assert.equal(result.lssConsumablesCr,0);assert.equal(result.accounting.accountingDays,30);
-  assert.match(result.accounting.periodAssumption,/30-day accounting month/);
-  assert.match(result.accounting.periodAssumption,/assumption/);
+  assert.equal(result.lssConsumablesCr,0);assert.equal(result.accounting.accountingDays,28);
+  assert.equal(result.accounting.ratePeriodDays,28);
+  assert.match(result.accounting.periodAssumption,/four-week \(28-day\) Maintenance Period/);
 });
 
 test('sharing saves room overhead without halving supplies; installed empty rooms still have overhead',()=>{
@@ -41,9 +41,9 @@ test('High Guard accommodation overhead rates are separate from Core personal su
 test('LSS-priced consumption replaces both personal charges and leaves the cabin overhead intact',()=>{
   const complement=[crew(2),passengers(4,'frozen')];
   const result=evaluateSupportBudget({complement,accommodation:{standardStaterooms:2},consumablesMode:'lss'});
-  assert.equal(result.lssUnitsUsed,72);assert.equal(result.lssConsumablesCr,10800);
+  near(result.lssUnitsUsed,67.2);assert.equal(result.lssConsumablesCr,10080);
   assert.equal(result.coreAwakeConsumablesCr,0);assert.equal(result.coreFrozenConsumablesCr,0);
-  assert.equal(result.coreConsumablesCr,0);assert.equal(result.cabinOverheadCr,2000);assert.equal(result.totalCr,12800);
+  assert.equal(result.coreConsumablesCr,0);assert.equal(result.cabinOverheadCr,2000);assert.equal(result.totalCr,12080);
   const physical=evaluateLifeSupport({hullTons:200,complement});
   assert.equal(physical.stockValueCr,120000);
   assert.equal(result.accounting.stockValueIncluded,false);
@@ -54,15 +54,17 @@ test('days and LSS price are explicit; a 20-day trip prorates overhead and consu
   const result=evaluateSupportBudget({complement:[crew(2),passengers(4,'frozen')],
     accommodation:{standardStaterooms:2},consumablesMode:'lss',accountingDays:20,lssUnitPriceCr:200});
   assert.equal(result.lssUnitsUsed,48);assert.equal(result.lssConsumablesCr,9600);
-  near(result.cabinOverheadCr,4000/3);near(result.totalCr,32800/3);
+  near(result.cabinOverheadCr,2000*20/28);near(result.totalCr,9600+2000*20/28);
 });
 
-test('periodic Core costs can use the explicit four-week period instead of the accounting-month assumption',()=>{
+test('periodic Core costs use a four-week default and preserve explicit custom periods',()=>{
   const result=evaluateSupportBudget({complement:[crew(3)],accommodation:{standardStaterooms:4},
     accountingDays:28,ratePeriodDays:CORE_MAINTENANCE_PERIOD_DAYS});
   assert.equal(result.totalCr,7000);assert.match(result.accounting.periodAssumption,/four-week \(28-day\)/);
-  const half=evaluateSupportBudget({complement:[crew(1)],accommodation:{standardStaterooms:1},accountingDays:15});
+  const half=evaluateSupportBudget({complement:[crew(1)],accommodation:{standardStaterooms:1},accountingDays:14});
   assert.equal(half.totalCr,1000);
+  const custom=evaluateSupportBudget({complement:[crew(1)],accommodation:{standardStaterooms:1},accountingDays:15,ratePeriodDays:30});
+  assert.equal(custom.totalCr,1000);assert.match(custom.accounting.periodAssumption,/custom 30-day/);
 });
 
 test('a zero-day budget incurs no consumption or prorated overhead',()=>{
@@ -145,7 +147,7 @@ test('one multi-skilled crew member covers several roles while being counted and
   const result=recommendations({complement});
   assert.equal(result.complement.totalPeople,1);assert.deepEqual(result.shortfalls,{});
   const support=evaluateSupportBudget({complement,accommodation:{standardStaterooms:1}});
-  assert.equal(support.totalCr,2000);assert.equal(support.lssUnitsUsed,30);
+  assert.equal(support.totalCr,2000);assert.equal(support.lssUnitsUsed,28);
 });
 
 test('frozen crew count as people but do not provide active operational role coverage',()=>{

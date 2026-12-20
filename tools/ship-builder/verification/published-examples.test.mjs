@@ -49,6 +49,7 @@ test('named examples carry explicit source and assumption notes without private 
   const entries=getExamples();assert.ok(entries.some(x=>x.id==='harrier-hg2022'));assert.ok(entries.some(x=>x.id==='ruguelka-corsair-hg2022'));
   for(const id of ['harrier-hg2022','ruguelka-corsair-hg2022']){
     const d=createExample(id);assert.match(d.notes,/berthing/i);assert.match(d.notes,/LSS/);
+    assert.deepEqual([d.accountingDays,d.ratePeriodDays],[28,28]);
     assert.doesNotMatch(exportDesign(d),/drive\.google|docs\.google|\/workspace\/|file_id/);
   }
 });

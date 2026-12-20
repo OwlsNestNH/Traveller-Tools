@@ -25,8 +25,8 @@ test('Core support charges empty installed rooms as well as actual occupants',()
 });
 test('LSS-priced consumables replace Core person charges and never charge the inventory again',()=>{
   const d=createDesign({lssLoadMode:'manual',lssUnits:1000}),core=evaluateDesign(d),lss=evaluateDesign(change(d,'consumablesMode','lss'));
-  assert.equal(lss.totals.monthlyLifeSupportCr,17500);assert.equal(lss.supportBudget.cabinOverheadCr,4000);
-  assert.equal(lss.supportBudget.consumablesCr,3*30*150);assert.equal(lss.totals.costCr,core.totals.costCr);
+  assert.equal(lss.totals.monthlyLifeSupportCr,16600);assert.equal(lss.supportBudget.cabinOverheadCr,4000);
+  assert.equal(lss.supportBudget.consumablesCr,3*28*150);assert.equal(lss.totals.costCr,core.totals.costCr);
   assert.equal(lss.totals.lssStockValueCr,150000);assert.equal(lss.totals.cargoTons,129);
 });
 test('missing or wrong-family FTL control software cannot be checked',()=>{

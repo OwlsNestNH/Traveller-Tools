@@ -127,6 +127,9 @@ try {
   equal('default cargo is 131 dTons', summary['Cargo available'], '131 dT');
   equal('default Hull is 80', summary['Hull points'], '80');
   equal('default maintenance is Cr2960.83', summary['Monthly maintenance'], 'Cr 2,960.83');
+  equal('new designs use a 28-day budget',await field('life-support','accountingDays').inputValue(),'28');
+  equal('new designs use a 28-day base rate period',await field('life-support','ratePeriodDays').inputValue(),'28');
+  equal('default operating projection identifies the 28-day month',await page.locator('[data-projection-group="operating"] > summary').textContent(),'Budget · 28 days');
   equal('fresh CI context has no saved ships', await page.locator('#saved-design option').count(), 1);
   check('the page identifies alpha coverage', (await page.locator('.alpha').textContent()).includes('Alpha'));
   check('the scope disclosure includes source qualifications', (await page.locator('#coverage-content').textContent()).includes('independent book audit'));
@@ -153,6 +156,7 @@ try {
   await importBytes(JSON.stringify(legacy),legacy.name);
   let migrated=(await exportDesign()).design;
   equal('version 1 import migrates to schema 2',migrated.schemaVersion,2);
+  equal('legacy import preserves its historical 30-day periods',[migrated.accountingDays,migrated.ratePeriodDays],[30,30]);
   equal('legacy hull maps to its source input',migrated.inputs['Main!G4'],200);
   equal('legacy pilot accommodation uses the exact source label',migrated.inputs['Main!F348'],'Staterooms');
   equal('legacy import retains the reference cost',await cost(),'MCr 35.53');
@@ -248,6 +252,7 @@ try {
 
   await change('life-support','lssLoadMode','manual');
   await change('life-support','lssUnits',1050);
+  await change('life-support','lssUnitPriceCr',150);
   let supplies = await metrics('#life-support-metrics');
   equal('1050 LSS occupies 800 internal and 250 overflow units', supplies['Internal stowage'], '800 units');
   equal('overflow uses 2.5 cargo tons', supplies['Cargo overflow'], '250 units · 2.5 dT');
@@ -255,6 +260,22 @@ try {
   equal('stock is separately valued at Cr157500', supplies['Stores value at Cr 150/LSS'], 'Cr 157,500');
   equal('overflow reduces cargo once', (await metrics())['Cargo available'], '128.5 dT');
   equal('supply stock is excluded from construction price', await cost(), 'MCr 35.53');
+  const useLSS=page.getByRole('checkbox',{name:'Use LSS',exact:true});
+  check('Use LSS is unchecked for the default Core budget',!(await useLSS.isChecked()));
+  equal('Core mode budgets person charges once',(await metrics('[data-projection-group="operating"]'))['Support total'],'Cr 7,000');
+  const unchangedStores={...supplies};
+  await change('life-support','consumablesMode',true);
+  check('Use LSS is checked in LSS mode',await useLSS.isChecked());
+  equal('checking Use LSS retains the existing lss schema value',(await exportDesign()).design.consumablesMode,'lss');
+  equal('28-day LSS mode budgets consumption at the configured unit price',(await metrics('[data-projection-group="operating"]'))['Consumed LSS'],'Cr 12,600');
+  equal('28-day LSS mode includes cabin overhead once',(await metrics('[data-projection-group="operating"]'))['Support total'],'Cr 16,600');
+  equal('changing budget mode preserves stores and endurance',await metrics('#life-support-metrics'),unchangedStores);
+  check('LSS help identifies the active accounting mode',/LSS mode selected/.test(await fieldBox('life-support','consumablesMode').textContent()));
+  await change('life-support','consumablesMode',false);
+  equal('unchecking Use LSS restores the existing core schema value',(await exportDesign()).design.consumablesMode,'core');
+  equal('unchecking Use LSS restores Core support charges',(await metrics('[data-projection-group="operating"]'))['Support total'],'Cr 7,000');
+  equal('Core mode retains LSS stores and endurance',await metrics('#life-support-metrics'),unchangedStores);
+  await change('life-support','consumablesMode',true);
   await addFamily('crew','crew-passengers','Middle');
   await change('crew','Main!B366',7);
   await addFamily('crew','crew-passengers','Low');
@@ -269,11 +290,13 @@ try {
   await change('life-support','ratePeriodDays',28);
   equal('operating projection names the selected period',await page.locator('[data-projection-group="operating"] > summary').textContent(),'Budget · 14 days');
   equal('selected-period crew payroll is prorated',(await metrics('[data-projection-group="operating"]'))['Crew pay'],'Cr 7,500');
-  await change('life-support','accountingDays',30);
-  await change('life-support','ratePeriodDays',30);
+  await change('life-support','accountingDays',28);
+  await change('life-support','ratePeriodDays',28);
   await fill('ship-name','CI reference ship');
   const portable = await exportDesign();
   check('download supplies an actual JSON filename', portable.filename.endsWith('.json'));
+  equal('export retains the selected LSS accounting mode',portable.design.consumablesMode,'lss');
+  equal('export retains the chosen 28-day periods',[portable.design.accountingDays,portable.design.ratePeriodDays],[28,28]);
   equal('export retains manual life-support quantity', portable.design.lssUnits, 1050);
   equal('export retains the full selected quirk list', portable.design.quirks, ['trader-well-maintained','shared-hull-damage','shared-damaged-thrusters']);
   await fs.writeFile(path.join(out,'synthetic-ship-design.json'),portable.bytes);
@@ -291,6 +314,8 @@ try {
   await page.getByText('Saved ship loaded.',{exact:true}).waitFor();
   equal('reload and named load preserve the complete design', (await exportDesign()).design, portable.design);
   equal('loaded LSS remains 350 days', (await metrics('#life-support-metrics')).Endurance, '350 days');
+  check('named save and reload retain the checked Use LSS choice',await page.getByRole('checkbox',{name:'Use LSS',exact:true}).isChecked());
+  equal('named reload retains the 28-day LSS support budget',(await metrics('[data-projection-group="operating"]'))['Support total'],'Cr 16,600');
   equal('loaded quirks retain the Hull result', (await metrics())['Hull points'], '72');
   await page.locator('#save-copy').click();
   await page.getByText('A separate copy was saved in this browser.',{exact:true}).waitFor();
@@ -313,6 +338,7 @@ try {
   await page.locator('#new-design').click(); await ready();
   await importBytes(portable.bytes,portable.design.name);
   equal('actual downloaded JSON reimports without data loss', (await exportDesign()).design, portable.design);
+  check('JSON import retains the checked Use LSS choice',await page.getByRole('checkbox',{name:'Use LSS',exact:true}).isChecked());
   equal('import stages an unsaved draft', await page.locator('#draft-status').textContent(), 'Unsaved changes');
   equal('JSON import does not overwrite named saves', await page.evaluate(key => localStorage.getItem(key), storeKey), savedBeforeBadImport);
   dialogDecision = 'dismiss';
@@ -351,6 +377,26 @@ try {
   equal('Ruguelka shows the corrected construction cost and power',[await cost(),exampleSummary['Power generated'],exampleSummary['Power required']],['MCr 195.24','390','313']);
   equal('Ruguelka crew and stores use its actual complement',[exampleSummary.Crew,exampleSupplies['Internal stowage'],exampleSupplies['Daily use']],['19','1,600 units','19 units/day']);
   equal('loading book examples preserves named browser saves',await page.evaluate(key=>localStorage.getItem(key),storeKey),savedBeforeBadImport);
+  const biosphereFixture=structuredClone(portable.design);
+  biosphereFixture.name='CI biosphere accounting';biosphereFixture.lssUnitPriceCr=1;biosphereFixture.additionalDuties=[];
+  for(let row=347;row<=364;row++)biosphereFixture.inputs['Main!B'+row]=0;
+  Object.assign(biosphereFixture.inputs,{'Main!B348':1,'Main!F348':'Staterooms','Main!B366':1,'Main!F366':'Staterooms','Main!D311':'Biosphere','Main!I311':2});
+  await importBytes(JSON.stringify(biosphereFixture),biosphereFixture.name);
+  const biosphereSupplies=await metrics('#life-support-metrics');
+  equal('biosphere fixture has one crew member and one awake passenger',(await metrics()).Crew,'1');
+  equal('biosphere display separates gross demand, offset and net daily draw',[biosphereSupplies['Gross demand'],biosphereSupplies['Biosphere offset'],biosphereSupplies['Daily use']],['2 units/day','2 units/day','0 units/day']);
+  equal('occupied zero-draw biosphere does not claim an empty complement',biosphereSupplies.Endurance,'No draw on stores');
+  equal('biosphere integration does not add carried inventory',[biosphereSupplies['Internal stowage'],biosphereSupplies['Cargo overflow']],['800 units','250 units · 2.5 dT']);
+  const biospherePrint=await page.locator('#print-sheet').textContent();
+  check('final ship sheet exposes biosphere net draw and occupied zero-draw endurance',['Gross demand','Biosphere offset','Net draw','No draw on stores'].every(text=>biospherePrint.includes(text)));
+  await change('life-support','consumablesMode',false);
+  const coreBiosphereSupplies=await metrics('#life-support-metrics');
+  equal('Core accounting retains the same physical biosphere support',[coreBiosphereSupplies['Gross demand'],coreBiosphereSupplies['Biosphere offset'],coreBiosphereSupplies['Daily use'],coreBiosphereSupplies.Endurance],['2 units/day','2 units/day','0 units/day','No draw on stores']);
+  await change('life-support','consumablesMode',true);
+  await change('life-support','lssUnitPriceCr',0);
+  const zeroPriceSupplies=await metrics('#life-support-metrics');
+  equal('biosphere physical support is independent of LSS price',[zeroPriceSupplies['Gross demand'],zeroPriceSupplies['Biosphere offset'],zeroPriceSupplies['Daily use'],zeroPriceSupplies.Endurance],['2 units/day','2 units/day','0 units/day','No draw on stores']);
+  check('physical biosphere support needs no positive-price conversion',await page.locator('#issues [data-code="BIOSPHERE_LSS_PRICE_REQUIRED"]').count()===0);
   await importBytes(portable.bytes,portable.design.name);
   equal('the synthetic layout and print fixture is restored exactly',(await exportDesign()).design,portable.design);
 
@@ -394,7 +440,7 @@ try {
   check('beforeprint sees life-support carried and overflow figures', /1,050/.test(prints[0].sheet) && /250/.test(prints[0].sheet) && /350/.test(prints[0].sheet));
   check('beforeprint includes each selected quirk and its effect', /Well maintained/.test(prints[0].sheet) && /Hull damage/.test(prints[0].sheet) && /Damaged thrusters/.test(prints[0].sheet) && /Pilot/.test(prints[0].sheet));
   check('printed ship sheet credits Technetium',prints[0].sheet.includes(credit));
-  check('printed ship sheet includes effective systems and selected-period budget',/Computer\/5/.test(prints[0].sheet)&&/Budget · 30 days/.test(prints[0].sheet)&&/Support total/.test(prints[0].sheet));
+  check('printed ship sheet includes effective systems and selected-period budget',/Computer\/5/.test(prints[0].sheet)&&/Budget · 28 days/.test(prints[0].sheet)&&/Support total/.test(prints[0].sheet));
   check('printed ship sheet retains Hull, cargo and financing totals',/72/.test(prints[0].sheet)&&/128\.5/.test(prints[0].sheet)&&/1,480\.42/.test(prints[0].sheet)&&/148,041\.67/.test(prints[0].sheet));
   check('printed ship sheet includes actual crew assignments',/Pilot/.test(prints[0].sheet)&&/Astrogator/.test(prints[0].sheet)&&/Engineer/.test(prints[0].sheet)&&/Staterooms/.test(prints[0].sheet));
   await page.emulateMedia({media:'print'});

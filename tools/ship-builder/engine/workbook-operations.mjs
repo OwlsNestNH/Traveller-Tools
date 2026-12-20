@@ -1,6 +1,6 @@
 import {WORKBOOK_MODEL} from './workbook-model.mjs';
 import {isFormulaError} from './formula-runtime.mjs';
-import {evaluateSupportBudget,evaluateCrewRecommendations,summariseComplement} from './operations.mjs';
+import {CORE_MAINTENANCE_PERIOD_DAYS,DEFAULT_ACCOUNTING_DAYS,evaluateSupportBudget,evaluateCrewRecommendations,summariseComplement} from './operations.mjs';
 import {evaluateLifeSupport} from './life-support.mjs';
 
 const source=location=>`Workbook v${WORKBOOK_MODEL.source.version} (${WORKBOOK_MODEL.source.modifiedDate}), ${location}`;
@@ -195,8 +195,8 @@ export function evaluateWorkbookOperations(workbook,settings={}) {
 
   const setting=(name,fallback,alias)=>settings[name] !== undefined ? settings[name]
     : alias && settings[alias] !== undefined ? settings[alias] : fallback;
-  const accountSettings={consumablesMode:setting('consumablesMode','core'),accountingDays:setting('accountingDays',30),
-    ratePeriodDays:setting('ratePeriodDays',30),lssUnitPriceCr:setting('lssUnitPriceCr',150,'unitPriceCr')};
+  const accountSettings={consumablesMode:setting('consumablesMode','core'),accountingDays:setting('accountingDays',DEFAULT_ACCOUNTING_DAYS),
+    ratePeriodDays:setting('ratePeriodDays',DEFAULT_ACCOUNTING_DAYS),lssUnitPriceCr:setting('lssUnitPriceCr',150,'unitPriceCr')};
   let supportBudget=null,lifeSupport=null,recommendations=null;
   if (complementValid && accommodationValid) {
     try {
@@ -391,21 +391,38 @@ export function evaluateWorkbookOperations(workbook,settings={}) {
     supportBudget.grossSupportCr=supportBudget.totalCr;
     supportBudget.adjustments=[];
     if(biosphereCapacity > 0) {
-      const coveredPassengers=Math.min(summary.awakePassengers,biosphereCapacity);
+      // Agreed integration: each installed ton supports two awake sophonts,
+      // whether crew or passengers: 56 LSS per 28-day month. The biological
+      // effect is independent of the accounting mode or purchase price.
+      const coveredAwakePeople=Math.min(summary.awakePeople,biosphereCapacity);
+      const dailyLSSOffset=coveredAwakePeople;
+      const lssUnitsOffset=dailyLSSOffset*accountSettings.accountingDays;
+      const netDailyUse=summary.lssDailyUse-dailyLSSOffset;
+      const coreAllowanceCr=coveredAwakePeople*1000*supportBudget.accounting.periodFraction;
       const credit=accountSettings.consumablesMode === 'lss'
-        ? coveredPassengers*accountSettings.accountingDays*accountSettings.lssUnitPriceCr
-        : coveredPassengers*1000*supportBudget.accounting.periodFraction;
-      if(accountSettings.consumablesMode === 'lss')supportBudget.lssConsumablesCr=Math.max(0,supportBudget.lssConsumablesCr-credit);
-      else {
+        ? lssUnitsOffset*accountSettings.lssUnitPriceCr : coreAllowanceCr;
+      supportBudget.grossLSSUnitsUsed=supportBudget.lssUnitsUsed;
+      supportBudget.lssUnitsUsed=netDailyUse*accountSettings.accountingDays;
+      if(lifeSupport) {
+        lifeSupport.grossDailyUse=lifeSupport.dailyUse;
+        lifeSupport.biosphereDailyOffset=dailyLSSOffset;
+        lifeSupport.dailyUse=netDailyUse;
+        lifeSupport.enduranceDays=netDailyUse > 0 ? lifeSupport.carried/netDailyUse : null;
+      }
+      if(accountSettings.consumablesMode === 'lss') {
+        supportBudget.lssConsumablesCr=supportBudget.lssUnitsUsed*accountSettings.lssUnitPriceCr;
+      } else {
         supportBudget.coreAwakeConsumablesCr=Math.max(0,supportBudget.coreAwakeConsumablesCr-credit);
         supportBudget.coreConsumablesCr=supportBudget.coreAwakeConsumablesCr+supportBudget.coreFrozenConsumablesCr;
       }
-      supportBudget.adjustments.push({type:'biosphere',creditCr:credit,source:'High Guard Update 2022, p. 59'});
-      supportBudget.accounting.biosphere={tons:biosphereTons,capacity:biosphereCapacity,coveredAwakePassengers:coveredPassengers,creditCr:credit,
+      supportBudget.adjustments.push({type:'biosphere',creditCr:credit,lssUnitsOffset,source:'High Guard Update 2022, p. 59; agreed Core/LSS integration'});
+      supportBudget.accounting.biosphere={tons:biosphereTons,capacity:biosphereCapacity,coveredAwakePeople,
+        monthlyLSSCapacity:biosphereCapacity*CORE_MAINTENANCE_PERIOD_DAYS,monthDays:CORE_MAINTENANCE_PERIOD_DAYS,
+        coreAllowanceCr,creditCr:credit,lssUnitsOffset,dailyLSSOffset,
         printedEffect:'Each installed biosphere ton removes the support cost for two passengers.',
-        integration:'The credit is allocated to awake passengers’ personal supplies. Installed-room overhead remains. In LSS mode this is a monetary credit, not a change to the measured stock draw or a fabricated LSS production rate.',
-        physicalLSSDrawUnchanged:true,source:'High Guard Update 2022, p. 59'};
-      issue('warning','BIOSPHERE_SUPPORT_INTEGRATION','The biosphere passenger discount is applied to personal supplies. Its allocation among Core cabin overhead and Cluster Truck LSS-priced supplies is a rules-integration assumption; physical LSS draw is unchanged. The workbook extends the benefit to crew/residential rates, which is broader than the printed passenger wording.','Main!K311, I311','accommodation');
+        integration:'Agreed Core/LSS integration: each ton supports two awake sophonts, including crew and passengers, providing up to 56 LSS per 28-day month. Physical stock draw is reduced in either accounting mode, independently of purchase price. Core mode removes covered people’s personal charges; LSS mode prices the net stock draw once. Cabin overhead, carried inventory and stock value are unchanged. Frozen occupants and unoccupied capacity generate no benefit or stored surplus.',
+        physicalLSSDrawUnchanged:dailyLSSOffset === 0,source:'High Guard Update 2022, p. 59; Core Update 2022, p. 154; Cluster Truck, p. 14; agreed integration'};
+      issue('warning','BIOSPHERE_SUPPORT_INTEGRATION','Agreed biosphere integration: two awake sophonts per ton, including crew or passengers, equivalent to 56 LSS per 28 days. Savings are capped at actual awake consumption and priced once in the selected mode. Cabin overhead remains; no stores accumulate. This broadens High Guard’s passenger wording and assumes the biosphere is operating.','Main!K311, I311','accommodation');
     }
     if(station) {
       const discount=settings.stationDiscountFraction === undefined ? 0.5 : settings.stationDiscountFraction;
