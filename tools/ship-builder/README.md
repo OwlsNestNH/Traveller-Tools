@@ -12,7 +12,11 @@ Traveller Tools maintains the web adaptation and its documented calculation corr
 
 The builder supports **5–2,000 displacement tons and TL5–30**, subject to each option’s eligibility. Its model includes **97 source tables** and **927 input anchors**, including 24 ship-user profiles. This covers the selected worksheet’s small craft, ordinary and alien ships, stations, hull variants, technology adjustments, alternate drives and power systems, fuel, control systems, computers and software, sensors, weapons and ammunition, carried craft, fittings and accommodation.
 
-Optional installations use the source’s finite slots. Add a permitted component, edit its compact collapsible block, and remove it when no longer needed. Automatic quantities and choices can be explicitly overridden and restored. Incompatible selections remain visible for correction when a prerequisite changes.
+Build directly on the **Worksheet**: choose a component and enter its quantity or rating in the same row as its tonnage, power and price. Sections collapse on the page, and the section menu moves to the relevant rows. Fitted and common rows are visible first; **All option rows** and each section’s additional-row control expose the remaining source slots. **Clear row** removes an optional installation without hiding the empty slot.
+
+Automatic values are marked **Auto**. Where the existing API permits an override, typing into that cell sets it manually; the reset arrow restores the worksheet default. Technology and advantage settings expand inside their component row. Incompatible current selections remain visible for correction when a prerequisite changes; other unavailable choices can be shown explicitly.
+
+**Options & references** is a read-only companion view. Browse a section, component and setting to see its choices, availability and recorded book/page references. Each worksheet row links to its options, and **Back to worksheet** returns to the relevant editable setting. Reference browsing does not change a design or write a save. Book/page mappings come from the source workbook’s option tables and the existing control sources; missing, ambiguous and house-rule references are identified rather than invented. This index is not an additional independent rulebook audit.
 
 The live ledger and final sheet include construction allocation, remaining cargo, price, Hull, power, fuel, required TL, crew and passengers, recurring estimates, LSS and quirks. Custom components use explicitly entered values and carry a review diagnostic.
 
@@ -78,6 +82,8 @@ Harrier uses *Pirates of Drinax, Book 2 (Updated), pp10–12*. Ruguelka uses the
 - `engine/operations.mjs`, workbook operations, LSS and quirks: operating facts and costs.
 - `js/api.mjs`: draft management, application actions, saves, import/export and presentation data.
 - `js/app.mjs`: rendering and interaction through the API only.
+- `js/worksheet-layout.mjs` and `js/worksheet.mjs`: source-row layout and direct editing of existing API controls, with the API’s allocation results beside them.
+- `js/option-references.mjs` and `js/reference-view.mjs`: static source reference index and read-only option browsing. Regenerate the index with `node tools/ship-builder/scripts/generate-option-references.mjs` when the source model changes.
 
 The separate browser store is `traveller.ship-builder.designs.v1`. Its store envelope remains version 1 while its design payloads use schema 2. Existing schema-1 ship drafts migrate in memory; opening a save does not overwrite it. Unrepresentable overflow rows remain explicit migration records instead of being discarded.
 
@@ -91,7 +97,7 @@ Run the native suite from the repository root:
 node --test tools/ship-builder/verification/*.test.mjs
 ```
 
-It covers formula behavior and spill ownership, complete control/table routing, live action eligibility, independent construction fixtures, direct-book regressions, migration, accommodation and staffing, support budgets, LSS, quirks, and application storage. Tests include invalid drafts and removal restoring the original allocation.
+It covers formula behavior and spill ownership, complete control/table routing, live action eligibility, independent construction fixtures, direct-book regressions, migration, accommodation and staffing, support budgets, LSS, quirks, and application storage. Presentation tests check that every worksheet input and ledger allocation is retained once, and that references use the option’s exact validation domain. Tests include invalid drafts and removal restoring the original allocation.
 
 GitHub Actions installs pinned Playwright in a temporary directory and exercises the exact candidate commit. It checks browser editing, saves and recovery, JSON transfer, responsive widths, and a structured print PDF with synthetic data. Browser execution and visual review remain separate release gates; the existence of a test script is not passing evidence.
 

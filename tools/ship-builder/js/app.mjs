@@ -1,4 +1,7 @@
 import {createShipApi} from './api.mjs';
+import {buildWorksheet} from './worksheet-layout.mjs';
+import {renderEditableWorksheet} from './worksheet.mjs';
+import {renderOptionReferences} from './reference-view.mjs';
 
 // Presentation only: construction choices and all accounting come through the API.
 const $ = id => document.getElementById(id);
@@ -29,7 +32,6 @@ const sourceText = source => {
 const coverageText = value => typeof value === 'string' ? value : value?.label || value?.name || value?.message || value?.description || '';
 const sourceCredit = 'Based on Technetium’s MGT2 High Guard Worksheet v1.30.05.';
 const controlValue = (control, values = view.design) => Object.hasOwn(control, 'value') ? control.value : values[control.field];
-const presentBlocks = family => (family.blocks || []).filter(block => block.present ?? block.installed ?? true);
 const stageControls = stage => [...(stage.controls || []), ...(stage.families || []).flatMap(family => (family.blocks || []).flatMap(block => block.controls || []))];
 const projectionValue = row => {
   const value = finite(row.value) ? fmt(row.value) : row.value == null ? '—' : String(row.value);
@@ -46,14 +48,17 @@ const lifeSupportEndurance = (totals, lifeSupport = {}) => {
 const api = createShipApi();
 let view;
 let activeSection = 'worksheet';
+let activePage = 'worksheet';
+let worksheetModel;
+const referenceState = {stageId:'hull',rowId:null,field:null,query:''};
+const extraRows = new Set();
+const keptRows = new Set();
 const openSections = new Set();
 const quirkChoices = new Map();
-const familyChoices = new Map();
-const familySearch = new Map();
 const blockOpen = new Map();
 const projectionOpen = new Map();
 let initialEditors = true;
-const editorStages = () => (view.catalogue.stages || []).filter(stage => (stage.controls || []).some(control => !['name','notes'].includes(control.field)) || (stage.families || []).length);
+const editorStages = () => worksheetModel?.stages.filter(stage => stage.rows.length) || [];
 
 function announce(message, error = false) {
   const box = $('notice');
@@ -98,45 +103,76 @@ function actionButton(action, fallback, id) {
   return button;
 }
 
+function setPage(page) {
+  activePage = page;
+  $('construction-workspace').hidden = page !== 'worksheet';
+  $('design-files').hidden = page !== 'worksheet';
+  $('option-references').hidden = page !== 'references';
+  renderNavigation();
+  if (page === 'references') renderReferences();
+}
+
 function openSection(id, focusField) {
-  const details = $('section-' + safeId(id));
-  if (!details) return;
   activeSection = id;
   openSections.add(id);
-  details.open = true;
-  renderNavigation();
-  details.scrollIntoView({block:'start', behavior:'auto'});
-  const target = focusField ? details.querySelector('[data-field="' + CSS.escape(focusField) + '"]') : details.querySelector('summary');
-  if (target) {
-    for (let parent = target.closest('details'); parent && parent !== details; parent = parent.parentElement?.closest('details')) {
-      parent.open = true;
-      if (parent.dataset.blockKey) blockOpen.set(parent.dataset.blockKey, true);
-    }
+  if (focusField) {
+    extraRows.add(id);
+    const stage = editorStages().find(stage => stage.id === id);
+    const row = stage?.rows.find(row => [...row.controls,...row.advancedControls].some(control => control.field === focusField));
+    if (row) blockOpen.set(id + ':' + row.id, true);
   }
+  setPage('worksheet');
+  renderLedger();
+  const details = $('section-' + safeId(id));
+  if (!details) return;
+  const target = (focusField && (
+    details.querySelector('[data-field="' + CSS.escape(focusField) + '"]')
+    || details.querySelector('[data-parent-field="' + CSS.escape(focusField) + '"]')
+    || $('records-' + safeId(id) + '-' + safeId(focusField) + '-add')
+  )) || details.querySelector('summary');
+  (target || details).scrollIntoView({block:'start', behavior:'auto'});
   target?.focus({preventScroll:true});
   updateExpandButton();
 }
 
+function openReference(stageId, rowId) {
+  referenceState.stageId = stageId; referenceState.rowId = rowId;
+  referenceState.field = null; referenceState.query = '';
+  setPage('references');
+  $('option-references').scrollIntoView({block:'start'});
+  $('option-references').focus({preventScroll:true});
+}
+
 function renderNavigation() {
-  const nav = $('stage-nav');
-  nav.replaceChildren();
-  const overview = node('button', 'Worksheet', activeSection === 'worksheet' ? 'active' : '');
-  overview.type = 'button';
-  if (activeSection === 'worksheet') overview.setAttribute('aria-current', 'location');
-  overview.addEventListener('click', () => {
-    activeSection = 'worksheet'; renderNavigation();
-    $('construction').scrollIntoView({block:'start'}); $('construction').focus({preventScroll:true});
-  });
-  nav.append(overview);
-  for (const stage of editorStages()) {
-    const button = node('button', sectionName(stage), activeSection === stage.id ? 'active' : '');
-    button.type = 'button';
-    button.dataset.section = stage.id;
-    if (activeSection === stage.id) button.setAttribute('aria-current', 'location');
-    button.addEventListener('click', () => openSection(stage.id));
+  const nav = $('stage-nav'); nav.replaceChildren();
+  for (const [id,label] of [['worksheet','Worksheet'],['references','Options & references']]) {
+    const button = node('button', label, activePage === id ? 'active' : '');
+    button.id = 'view-' + id; button.type = 'button';
+    button.setAttribute('aria-pressed', String(activePage === id));
+    button.addEventListener('click', () => {
+      setPage(id);
+      const target = $(id === 'worksheet' ? 'construction' : 'option-references');
+      target.scrollIntoView({block:'start'}); target.focus({preventScroll:true});
+    });
     nav.append(button);
   }
-  const files = node('a', 'Design files'); files.href = '#design-files'; nav.append(files);
+  const label = node('label', 'Go to section', 'section-jump'); label.htmlFor = 'jump-section';
+  const jump = node('select'); jump.id = 'jump-section';
+  const empty = node('option', 'Choose a worksheet section'); empty.value = ''; jump.append(empty);
+  for (const stage of editorStages()) { const option = node('option', stage.name); option.value = stage.id; jump.append(option); }
+  jump.value = editorStages().some(stage => stage.id === activeSection) ? activeSection : '';
+  jump.addEventListener('change', () => { if (jump.value) openSection(jump.value); });
+  label.append(jump); nav.append(label);
+}
+
+function renderReferences() {
+  const activeId = document.activeElement?.id;
+  const target = $('option-references-content');
+  target.replaceChildren(renderOptionReferences(worksheetModel, view, referenceState, {
+    changed: renderReferences,
+    openWorksheet: (stageId, field) => openSection(stageId, field),
+  }));
+  if (activeId?.startsWith('reference-')) $(activeId)?.focus({preventScroll:true});
 }
 
 function updateExpandButton() {
@@ -152,7 +188,8 @@ function inputFor(control, value, id, change, busy) {
     input = node('select');
     const choices = control.options || [];
     for (const choice of choices) {
-      const option = node('option', choice.label + (choice.disabled ? ' · ' + (choice.reason || 'unavailable') : ''));
+      if (choice.disabled && String(choice.value) !== String(value) && !$('show-unavailable')?.checked) continue;
+      const option = node('option', choice.label + (choice.disabled ? ' (unavailable)' : ''));
       option.value = String(choice.value);
       option.disabled = choice.disabled === true;
       if (choice.reason) option.title = choice.reason;
@@ -196,6 +233,16 @@ function inputFor(control, value, id, change, busy) {
     });
   }
   input.id = id;
+  // A committed edit rebuilds the worksheet; keep Tab moving to the intended cell.
+  input.addEventListener('keydown', event => {
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+    const candidates = [...document.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]')].filter(item => !item.disabled && item.tabIndex >= 0 && item.getClientRects().length);
+    const next = candidates[candidates.indexOf(input) + (event.shiftKey ? -1 : 1)];
+    if (!next?.id) return;
+    event.preventDefault();
+    input.blur();
+    queueMicrotask(() => $(next.id)?.focus());
+  });
   input.dataset.field = control.field;
   input.disabled = busy === true || control.disabled === true || (control.readOnly === true && ['select','checkbox'].includes(control.type));
   if (control.readOnly) {
@@ -205,18 +252,23 @@ function inputFor(control, value, id, change, busy) {
   return input;
 }
 
-function fieldControl(control, value, prefix, change, busy) {
+function fieldControl(control, value, prefix, change, busy, direct = false) {
   const box = node('div', undefined, 'field');
   const id = prefix + '-' + safeId(control.field);
-  const input = inputFor(control, value, id, next => { if (!control.readOnly) change(next); }, busy);
+  const inlineOverride = direct && control.readOnly && control.overrideAction && !control.overrideAction.disabled && !control.disabled;
+  const editable = inlineOverride ? {...control,readOnly:false} : control;
+  const input = inputFor(editable, value, id, next => { if (!control.readOnly || inlineOverride) change(next); }, busy);
+  if (direct) { box.classList.add('worksheet-field'); box.dataset.mode = control.mode || 'manual'; }
+  if (inlineOverride) input.title = (input.title ? input.title + '. ' : '') + 'Automatic value. Editing sets it manually.';
+  if (direct && control.help) input.title = [input.title,control.help].filter(Boolean).join(' ');
   const label = node('label', undefined, control.type === 'checkbox' ? 'checkbox-label' : '');
   label.htmlFor = id;
   const title = node('span', control.label);
   if (control.unit) title.append(node('span', ' (' + unitText(control.unit) + ')', 'unit'));
-  if (control.mode) title.append(node('span', control.mode === 'automatic' ? 'Automatic' : control.mode === 'manual' ? 'Manual' : control.mode, 'field-mode'));
+  if (control.mode && (!direct || control.mode === 'automatic')) title.append(node('span', control.mode === 'automatic' ? (direct ? 'Auto' : 'Automatic') : control.mode === 'manual' ? 'Manual' : control.mode, 'field-mode'));
   if (control.type === 'checkbox') label.append(input, title); else label.append(title, input);
   box.append(label);
-  const helpParts = [control.help, control.reason];
+  const helpParts = [direct ? '' : control.help, control.reason];
   const selected = (control.options || []).find(option => option.value === value);
   if (selected?.reason) helpParts.push(selected.reason);
   const help = helpParts.filter(Boolean).join(' ');
@@ -225,12 +277,12 @@ function fieldControl(control, value, prefix, change, busy) {
     input.setAttribute('aria-describedby', note.id); box.append(note);
   }
   const actions = node('div', undefined, 'field-actions');
-  if (control.overrideAction) actions.append(actionButton(control.overrideAction, 'Override', id + '-override'));
+  if (control.overrideAction && !inlineOverride) actions.append(actionButton(control.overrideAction, 'Override', id + '-override'));
   if (control.resetAction) {
     const reset=actionButton(control.resetAction, 'Use worksheet default', id + '-reset');
     reset.setAttribute('aria-label',reset.textContent);
     if (!reset.title) reset.title=reset.textContent;
-    reset.textContent='Auto';
+    reset.textContent=direct ? '↺' : 'Auto';
     actions.append(reset);
   }
   if (actions.childElementCount) { box.classList.add('has-actions'); box.append(actions); }
@@ -366,171 +418,29 @@ function quirksControl(control, stage) {
   return box;
 }
 
-function renderControl(control, stage, prefix = 'field-' + safeId(stage.id)) {
+function renderControl(control, stage, prefix = 'field-' + safeId(stage.id), direct = false) {
   if (control.type === 'records') return recordsControl(control, stage);
   if (control.type === 'quirks') return quirksControl(control, stage);
-  return fieldControl(control, controlValue(control), prefix, value => setField(control.field, value), view.busy);
-}
-
-function familyControl(family, stage) {
-  const key = stage.id + ':' + family.id;
-  const prefix = 'family-' + safeId(stage.id) + '-' + safeId(family.id);
-  const section = node('section', undefined, 'installation-family'); section.dataset.familyId = family.id;
-  const title = node('h3', family.name || family.label || family.id); title.id = prefix + '-title';
-  section.setAttribute('aria-labelledby', title.id);
-  const header = node('div', undefined, 'family-heading'); header.append(title); section.append(header);
-  if (family.help || family.description) section.append(node('p', family.help || family.description, 'help'));
-  const action = family.addAction;
-  if (action) {
-    if (Array.isArray(action.options)) {
-      const choices = action.options;
-      const pickerRow = node('div', undefined, 'family-picker');
-      const label = node('label', 'Choose an option'); label.htmlFor = prefix + '-picker';
-      const picker = node('select'); picker.id = label.htmlFor; picker.setAttribute('aria-label', 'Choose an option for ' + (family.name || family.id));
-      picker.disabled = view.busy || action.disabled === true;
-      const explanation = node('p', '', 'help family-help'); explanation.id = prefix + '-help'; picker.setAttribute('aria-describedby', explanation.id);
-      const add = node('button', action.label || 'Add option'); add.id = prefix + '-add'; add.type = 'button'; add.dataset.actionId = action.id;
-      add.setAttribute('aria-label', (action.label || 'Add option') + ' to ' + (family.name || family.id));
-      const revision = view.draftRevision;
-      const selectedChoice = () => picker.selectedIndex > 0 ? choices.find(choice => String(choice.value) === picker.value) : undefined;
-      function describeChoice() {
-        const selected = selectedChoice();
-        explanation.textContent = [action.reason, selected?.reason || selected?.help].filter(Boolean).join(' ');
-        add.disabled = view.busy || action.disabled === true || !selected || selected.disabled === true;
-      }
-      function populateChoices(query = '') {
-        picker.replaceChildren();
-        const placeholder = node('option', choices.length ? 'Choose an option to add' : 'No options available'); placeholder.value = ''; picker.append(placeholder);
-        const prior = familyChoices.get(key);
-        const term = query.trim().toLocaleLowerCase();
-        for (const choice of choices) {
-          if (term && !String(choice.label).toLocaleLowerCase().includes(term) && String(choice.value) !== String(prior)) continue;
-          const option = node('option', choice.label + (choice.disabled ? ' · ' + (choice.reason || 'unavailable') : ''));
-          option.value = String(choice.value); option.disabled = choice.disabled === true;
-          if (choice.reason) option.title = choice.reason;
-          picker.append(option);
-        }
-        picker.value = choices.some(choice => String(choice.value) === String(prior)) ? String(prior) : '';
-        describeChoice();
-      }
-      if (choices.length > 12) {
-        const searchLabel = node('label', 'Find an option'); searchLabel.htmlFor = prefix + '-search';
-        const search = node('input'); search.type = 'search'; search.id = searchLabel.htmlFor;
-        search.setAttribute('aria-label', 'Find an option for ' + (family.name || family.id));
-        search.value = familySearch.get(key) || ''; search.disabled = view.busy || action.disabled === true;
-        search.addEventListener('input', () => { familySearch.set(key, search.value); populateChoices(search.value); });
-        searchLabel.append(search); pickerRow.append(searchLabel);
-      }
-      picker.addEventListener('change', () => { familyChoices.set(key, selectedChoice()?.value); describeChoice(); });
-      add.addEventListener('click', () => {
-        const choice = selectedChoice();
-        if (choice && !choice.disabled) performAction(action, choice.value, revision);
-      });
-      label.append(picker); pickerRow.append(label, add); section.append(pickerRow, explanation);
-      populateChoices(familySearch.get(key) || '');
-    } else {
-      const add = actionButton(action, 'Add option', prefix + '-add');
-      add.setAttribute('aria-label', (action.label || 'Add option') + ' to ' + (family.name || family.id)); header.append(add);
-      if (action.reason) section.append(node('p', action.reason, 'help'));
-    }
-  }
-  const blocks = presentBlocks(family);
-  if (!blocks.length) section.append(node('p', family.emptyLabel || 'No options installed.', 'records-empty'));
-  for (const block of blocks) {
-    const blockKey = key + ':' + block.id;
-    const blockId = prefix + '-' + safeId(block.id);
-    const details = node('details', undefined, 'installation-block'); details.id = blockId;
-    details.dataset.blockId = block.id; details.dataset.blockKey = blockKey;
-    details.open = blockOpen.has(blockKey) ? blockOpen.get(blockKey) : true;
-    details.addEventListener('toggle', () => { if (details.isConnected) blockOpen.set(blockKey, details.open); });
-    const heading = node('summary'); heading.append(node('strong', block.label || block.id));
-    if (block.summary?.length) heading.append(node('span', block.summary.map(row => typeof row === 'string' ? row : row.label + ': ' + projectionValue(row)).join(' · '), 'installation-summary'));
-    if (block.status && !['valid','checked','installed'].includes(block.status)) heading.append(node('span', {invalid:'Needs attention',incompatible:'Incompatible',incomplete:'Incomplete',review:'Review needed'}[block.status] || block.status, 'installation-status'));
-    details.append(heading);
-    const body = node('div', undefined, 'installation-body');
-    if (block.help || block.reason) body.append(node('p', [block.help,block.reason].filter(Boolean).join(' '), 'help'));
-    const controls = node('div', undefined, 'fields-grid');
-    for (const control of block.controls || []) {
-      if (!control.hidden) controls.append(renderControl(control, {...stage,id:stage.id + '-' + family.id + '-' + block.id}, blockId));
-    }
-    body.append(controls);
-    if (block.removeAction) {
-      const remove = actionButton(block.removeAction, 'Remove option', blockId + '-remove');
-      remove.setAttribute('aria-label', (block.removeAction.label || 'Remove option') + ': ' + (block.label || block.id));
-      const actions = node('div', undefined, 'installation-actions'); actions.append(remove); body.append(actions);
-      if (block.removeAction.reason) body.append(node('p', block.removeAction.reason, 'help'));
-    }
-    const source = sourceText(block.source); if (source) body.append(node('span', source, 'source'));
-    details.append(body); section.append(details);
-  }
-  const source = sourceText(family.source); if (source) section.append(node('span', source, 'source'));
-  return section;
-}
-
-function renderEditors() {
-  const target = $('section-editors'); target.replaceChildren();
-  const stages = editorStages();
-  if (initialEditors && stages.length) { openSections.add(stages[0].id); initialEditors = false; }
-  for (const stage of stages) {
-    const details = node('details', undefined, 'panel editor-section');
-    details.id = 'section-' + safeId(stage.id); details.open = openSections.has(stage.id);
-    const heading = node('summary', sectionName(stage)); heading.id = details.id + '-heading';
-    details.append(heading);
-    details.addEventListener('toggle', () => {
-      if (details.open) openSections.add(stage.id); else openSections.delete(stage.id);
-      updateExpandButton();
-    });
-    const body = node('div', undefined, 'editor-body');
-    if (stage.description) body.append(node('p', stage.description, 'stage-description'));
-    const fields = node('div', undefined, 'fields-grid');
-    for (const control of stage.controls || []) {
-      if (control.hidden || ['name','notes'].includes(control.field)) continue;
-      fields.append(renderControl(control, stage));
-    }
-    if (fields.childElementCount) body.append(fields);
-    for (const family of stage.families || []) body.append(familyControl(family, stage));
-    details.append(body); target.append(details);
-  }
-  updateExpandButton();
+  return fieldControl(control, controlValue(control), prefix, value => setField(control.field, value), view.busy, direct);
 }
 
 function renderLedger() {
-  const target = $('ledger'); target.replaceChildren();
-  const evaluation = view.evaluation;
-  const totals = evaluation.totals || {};
-  $('ledger-note').textContent = evaluation.status === 'invalid'
-    ? 'This design needs attention. Shown figures do not certify a valid construction; review the checks.'
-    : 'Open a section to change its components. Tonnage, cost and power come from the shared construction engine.';
-  $('ledger-note').classList.toggle('warning', evaluation.status !== 'checked');
-  const table = node('table', undefined, 'worksheet-table'); table.setAttribute('aria-label', 'Ship construction worksheet');
-  const caption = node('caption', 'dTons are displacement tons. MCr is millions of Credits. Component power is shown as reported by the construction ledger; operating requirements are listed in Live ship totals.');
-  table.append(caption);
-  const head = node('thead'), heading = node('tr');
-  for (const label of ['Component / configuration', 'dTons', 'MCr', 'Power']) { const th = node('th', label); th.scope = 'col'; heading.append(th); }
-  head.append(heading); table.append(head);
-  const body = node('tbody');
-  let previousSection = null;
-  for (const entry of evaluation.ledger || []) {
-    if (entry.section && previousSection !== entry.section) {
-      previousSection = entry.section;
-      const stage = (view.catalogue.stages || []).find(item => item.id === entry.section);
-      const group = node('tr', undefined, 'ledger-section'), th = node('th'); th.colSpan = 4; th.scope = 'rowgroup';
-      if (stage) { const edit = node('button', sectionName(stage) + '  ›'); edit.type = 'button'; edit.setAttribute('aria-label', 'Edit ' + sectionName(stage)); edit.addEventListener('click', () => openSection(stage.id)); th.append(edit); }
-      else th.textContent = String(entry.section);
-      group.append(th); body.append(group);
-    }
-    const row = node('tr'); row.dataset.ledgerId = entry.id || '';
-    const title = node('th', entry.label); title.scope = 'row';
-    if (entry.detail) title.append(node('span', entry.detail, 'ledger-detail'));
-    const source = sourceText(entry.source); if (source) title.title = source;
-    row.append(title, node('td', fmt(entry.tons), 'numeric'), node('td', mcr(entry.costCr), 'numeric'), node('td', fmt(entry.power), 'numeric'));
-    body.append(row);
-  }
-  if (!(evaluation.ledger || []).length) { const row = node('tr'), cell = node('td', 'No construction ledger is available for this draft.'); cell.colSpan = 4; row.append(cell); body.append(row); }
-  table.append(body);
-  const foot = node('tfoot'), totalRow = node('tr'), totalLabel = node('th', 'Construction totals'); totalLabel.scope = 'row';
-  totalRow.append(totalLabel, node('td', fmt(totals.usedTons), 'numeric'), node('td', mcr(totals.costCr), 'numeric'), node('td', fmt(totals.powerRequired), 'numeric'));
-  foot.append(totalRow); table.append(foot); target.append(table);
+  const target = $('ledger');
+  $('ledger-note').textContent = view.evaluation.status === 'invalid'
+    ? 'Review the construction checks. Change choices and quantities directly in the rows below.'
+    : 'Build directly in these rows. Auto values follow the design; edit one to set it manually, or use ↺ to restore its default.';
+  $('ledger-note').classList.toggle('warning', view.evaluation.status !== 'checked');
+  target.replaceChildren(renderEditableWorksheet(worksheetModel, view, {
+    renderControl, actionButton, openReference, fmt, mcr,
+    openSections, rowOpen:blockOpen, extraRows, keptRows,
+    showAllRows:$('show-all-rows').checked,
+    updateExpandButton,
+  }));
+  const totals = view.evaluation.totals || {};
+  const total = node('div', undefined, 'worksheet-total');
+  total.append(node('strong', 'Construction totals'), node('span', fmt(totals.usedTons) + ' dT used'), node('span', fmt(totals.powerRequired) + ' power required'), node('strong', 'MCr ' + mcr(totals.costCr)));
+  target.append(total);
+  updateExpandButton();
 }
 
 function metric(label, value, negative = false) {
@@ -856,15 +766,23 @@ function renderFiles() {
 function render(next) {
   const focused = document.activeElement;
   const focusId = focused?.id;
+  const focusRowId = focused?.closest('[data-worksheet-row]')?.id;
+  const focusSectionId = focused?.closest('.worksheet-section')?.id;
   const selection = focused?.tagName === 'INPUT' && ['text','search'].includes(focused.type) || focused?.tagName === 'TEXTAREA'
     ? [focused.selectionStart, focused.selectionEnd] : null;
   view = next;
+  worksheetModel = buildWorksheet(view);
+  if (initialEditors) {
+    for (const id of ['hull','drives','power']) openSections.add(id);
+    initialEditors = false;
+  }
   $('ship-name').value = view.design.name || '';
   $('ship-notes').value = view.design.notes || '';
   $('ship-name').disabled = view.busy; $('ship-notes').disabled = view.busy;
   $('draft-status').textContent = view.busy ? 'Saving…' : view.dirty ? 'Unsaved changes' : view.currentId ? 'Saved design' : 'New design';
   $('source-note').textContent = sourceText(view.catalogue.source) || (view.catalogue.version ? 'Worksheet basis: ' + view.catalogue.version : 'Source-backed construction alpha');
-  renderNavigation(); renderTotals(); renderLedger(); renderEditors(); renderIssues(); renderFiles();
+  renderNavigation(); renderTotals(); renderLedger(); renderIssues(); renderFiles();
+  if (activePage === 'references') renderReferences();
   const statblock = view.statblock ?? api.getStatblock();
   $('print-statblock').textContent = typeof statblock === 'string' ? statblock : JSON.stringify(statblock, null, 2);
   renderPrintSheet();
@@ -873,13 +791,20 @@ function render(next) {
     if (replacement && !replacement.disabled) {
       replacement.focus({preventScroll:true});
       if (selection && typeof replacement.setSelectionRange === 'function') replacement.setSelectionRange(...selection);
+    } else if (focusSectionId) {
+      const fallback = $(focusRowId)?.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')
+        || $(focusRowId)?.querySelector('button:not(:disabled)')
+        || $(focusSectionId)?.querySelector('summary');
+      fallback?.focus({preventScroll:true});
     }
   }
 }
 
 $('ship-name').addEventListener('change', event => safely(() => api.setIdentity({name:event.target.value})));
 $('ship-notes').addEventListener('change', event => safely(() => api.setIdentity({notes:event.target.value})));
-$('show-sources').addEventListener('change', event => document.querySelector('main.shell').classList.toggle('show-sources', event.target.checked));
+$('show-all-rows').addEventListener('change', renderLedger);
+$('show-unavailable').addEventListener('change', renderLedger);
+$('open-designs').addEventListener('click', event => { event.preventDefault(); setPage('worksheet'); $('design-files').scrollIntoView({block:'start'}); });
 $('new-design').addEventListener('click', () => { if (canReplace()) safely(() => api.newDesign(), 'New ship draft opened.'); });
 $('save-design').addEventListener('click', () => safely(() => api.saveDesign({asNew:false}), 'Design saved in this browser.'));
 $('save-copy').addEventListener('click', () => safely(() => api.saveDesign({asNew:true}), 'A separate copy was saved in this browser.'));
@@ -896,9 +821,8 @@ $('expand-editors').addEventListener('click', () => {
   const allOpen = stages.length > 0 && stages.every(stage => openSections.has(stage.id));
   for (const stage of stages) {
     if (allOpen) openSections.delete(stage.id); else openSections.add(stage.id);
-    const details = $('section-' + safeId(stage.id)); if (details) details.open = !allOpen;
   }
-  updateExpandButton();
+  renderLedger();
 });
 $('export-design').addEventListener('click', () => safely(() => {
   const json = api.exportDesign();
