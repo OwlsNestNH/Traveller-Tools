@@ -176,6 +176,12 @@ button,.tag,.metric-value,.worksheet-table,.compact-summary {
 .identity-status .help {
   margin:4px 0 0
 }
+.identity>.load-row {
+  margin-top:0
+}
+#example-note {
+  margin:0
+}
 .tag {
   display:inline-block;
   padding:4px 6px;
@@ -1258,6 +1264,7 @@ footer {
 .editable-worksheet thead th:nth-child(3) {width:11%}
 .editable-worksheet thead th:nth-child(4) {width:11%}
 .editable-worksheet thead th:nth-child(5) {width:12%}
+.editable-worksheet.worksheet-controls-only thead th:nth-child(2) {width:83%}
 .editable-worksheet>thead>tr>th {
   background:#f0f4ef;
   padding:4px 7px;
@@ -1302,6 +1309,23 @@ footer {
 .worksheet-fields>.records-control {
   grid-column:1/-1;
   min-width:0;
+}
+.worksheet-fields-with-clear {
+  display:flex;
+  flex-wrap:wrap;
+}
+.worksheet-fields-with-clear>.worksheet-field {
+  flex:1 1 145px;
+}
+.worksheet-fields-with-clear>.worksheet-clear-field {
+  flex-basis:225px;
+}
+.worksheet-fields-with-clear>.records-control,
+.worksheet-fields-with-clear>.worksheet-loadout {
+  flex:1 0 100%;
+}
+.worksheet-clear-field>.field-actions {
+  flex-wrap:nowrap;
 }
 .worksheet-loadout {
   display:grid;
@@ -1392,9 +1416,13 @@ footer {
   line-height:1.35;
 }
 .worksheet-clear {
-  min-height:28px;
-  margin-top:4px;
+  min-height:32px;
+  margin-top:0;
   padding:3px 6px;
+  font-size:.66rem;
+  white-space:nowrap;
+}
+.worksheet-field .field-actions .worksheet-clear {
   font-size:.66rem;
 }
 .worksheet-more {
@@ -1554,6 +1582,7 @@ footer {
 }
 @media(max-width:440px) {
   .worksheet-fields {grid-template-columns:1fr}
+  .worksheet-fields-with-clear>.worksheet-field {flex-basis:100%}
   .summary-body {grid-template-columns:1fr}
   .reference-toolbar {grid-template-columns:1fr}
   .reference-table,.reference-table tbody {display:block}
