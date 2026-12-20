@@ -792,7 +792,8 @@ function render(next) {
       replacement.focus({preventScroll:true});
       if (selection && typeof replacement.setSelectionRange === 'function') replacement.setSelectionRange(...selection);
     } else if (focusSectionId) {
-      const fallback = $(focusRowId)?.querySelector('input:not(:disabled),select:not(:disabled),button:not(:disabled),textarea:not(:disabled)')
+      const fallback = $(focusRowId)?.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')
+        || $(focusRowId)?.querySelector('button:not(:disabled)')
         || $(focusSectionId)?.querySelector('summary');
       fallback?.focus({preventScroll:true});
     }
