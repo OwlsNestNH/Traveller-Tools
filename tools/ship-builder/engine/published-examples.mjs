@@ -290,7 +290,7 @@ const defenceFit={G5:'Standard',F10:'Reinforced',F8:'Crystaliron',I8:13,G346:'Mi
   F143:'Triple Turret',I143:1,F144:'Beam Laser',I144:3,
   F148:'Triple Turret',I148:1,F149:'Missile Rack',I149:3,
   D194:'Missiles',F205:'Manoeuvre Drive',F206:'Power Plant',F207:'Bridge',F208:'Sensors',
-  F46:'Fuel Processors',H46:20,D314:'Medical Bay',I314:1,D298:'Repair Drones',I298:2,
+  F46:'Fuel Processors',H46:20,D314:'Medical Bay',I314:1,D298:'Repair Drones',I298:200,
   F71:'Auto-Repair/1',F72:'Evade/2',F73:'Fire Control/2'};
 stockShips.push(
   stock({id:'express-boat-hg2022',name:'Express Boat',page:'158',tl:13,tons:100,thrust:0,jump:4,power:20,rooms:1,crew:{349:1},
@@ -326,6 +326,94 @@ stockShips.push(
     extras:{G5:'Standard',...yachtCraft,H374:1,F46:'None',H46:0},
     description:'M1/J1 pleasure yacht; Core 32 tons common areas.',
     notes:'Core prints 21 dtons cargo and does not individually list High Guard’s amenities or fuel processor. ATV is on the ship’s boat. Current catalogue uses raw boat cost instead of Core’s discounted figure.'})
+);
+
+
+// Larger hulls: preserve source configurations and make mismatches explicit.
+const particleBarbettes={F139:'Particle Barbette',I139:2};
+const beamTriple={F143:'Triple Turret',I143:2,F144:'Beam Laser',I144:3};
+const patrolWeapons={F143:'Triple Turret',I143:2,F144:'Pulse Laser',I144:3,F148:'Triple Turret',I148:2,F149:'Missile Rack',I149:3};
+const patrolCraft={D228:"Ship's Boat",I228:1,D229:'Docking Space',I229:1,D233:'G/Carrier',I233:1,D234:'Docking Space',I234:1};
+const patrolCrew={348:1,349:1,351:2,354:4,359:1};
+const escortCrew={347:1,348:3,349:1,351:4,352:1,354:8,359:1,360:1};
+const escortFit={G346:'Military',F53:'Small Bridge',E112:'Military Grade',...particleBarbettes,...beamTriple,
+  F48:'J-2',G39:'J-3',F45:'Fuel Scoops',D278:'Armoury',I278:1,F72:'Evade/1',F73:'Fire Control/4'};
+const labCraft={D228:'Pinnace',I228:1,D229:'Docking Space',I229:1,D233:'Air/Raft',I233:1,D234:'Docking Space',I234:1,...nestedATV};
+const surveyFit={F67:'Computer/25',E112:'Improved',E113:'Sensor Station',I113:1,
+  N24:'Very Advanced',O24:'Size Reduction',P24:'Size Reduction',
+  D228:'Modular Cutter',I228:1,D229:'Docking Space',I229:1,
+  D233:'Empty',H233:30,I233:0,D234:'Docking Space',I234:1,
+  D238:'Air/Raft',I238:3,D239:'Docking Space',I239:3,
+  D297:'Advanced Probe Drone',I297:20,D304:'Laboratory',I304:2,D327:'Workshop',I327:1,
+  F46:'Fuel Processors',H46:120};
+stockShips.push(
+  stock({id:'gazelle-hg2022',name:'Gazelle Close Escort — High Guard',page:'181',tl:14,tons:400,thrust:5,jump:5,power:570,weeks:8,rooms:5,common:11,crew:escortCrew,
+    extras:{...escortFit,G5:'Close Structure',F8:'Bonded Superdense',I8:3,
+      N19:'Budget',O19:'Increased Size',N24:'Budget',O24:'Energy Inefficient',N30:'Budget',O30:'Increased Size',
+      E34:'Batteries (TL 12)',H34:5,F67:'Computer/20',I68:true,
+      D228:'Military Gig',I228:1,D229:'Docking Space',I229:1,H46:200,D314:'Medical Bay',I314:1,H377:12,
+      F348:'Staterooms, Double Occupancy',F351:'Barracks',F354:'Barracks',F352:'Staterooms, Double Occupancy'},
+    description:'M5/J5 internal configuration; drop tanks and 300-power batteries.',
+    notes:'Published M-drive sizing explicitly mentions 420 tons; the engine sizes for its selected hull/external mass instead. Published internal fuel 130 and cargo 23.78. Retain the listed budget drive/plant effects and 80-ton drop-tank mount; verify performance in loaded/jettisoned modes. No artificial 20-ton load.'}),
+  stock({id:'gazelle-core2022',name:'Gazelle Close Escort — Core',book:core,page:'204',tl:15,tons:400,thrust:6,jump:5,power:540,weeks:8,rooms:11,common:11,crew:{...escortCrew,358:1},
+    extras:{...escortFit,G5:'Standard',F10:'Reinforced',F8:'Crystaliron',I8:3,F67:'Computer/30',
+      D228:'Gig',I228:1,D229:'Docking Space',I229:1,H46:120,
+      F348:'Staterooms, Double Occupancy',F351:'Staterooms, Double Occupancy',F354:'Staterooms, Double Occupancy',F359:'Staterooms, Double Occupancy'},
+    description:'Core reinforced M6/J5 escort with 540-power reactor.',
+    notes:'Core prints 128 tons fuel and 33.68 cargo; preserve the listed equipment and drop-tank mount. Current costs for carried gig and armour may differ. Crew berth assignments are illustrative.'}),
+  stock({id:'fleet-courier-hg2022',name:'Fleet Courier',page:'183',tl:15,tons:400,thrust:5,jump:5,power:380,rooms:8,common:6,crew:{347:1,348:2,351:2,352:1,354:2},
+    extras:{G346:'Military',E30:'Fusion (TL 15)',N19:'High Technology',O19:'Energy Efficient',P19:'Energy Efficient',Q19:'Energy Efficient',
+      N24:'Advanced',O24:'Decreased Fuel',G39:'J-6',F53:'Small Bridge',F67:'Computer/30',E112:'Advanced',
+      ...beamTriple,F148:'Triple Turret',I148:2,F149:'Sandcaster',I149:3,D198:'Sandcaster Canisters',H198:40,
+      H46:240,F76:'Anti-Hijack/3',F72:'Evade/3',F73:'Fire Control/4'},
+    description:'TL15 M5/J5 courier; reduced-fuel jump drive and defensive armament.',
+    notes:'The published streamlined hull is priced at MCr20 rather than the current streamlined catalogue price; retain streamlined construction. Published fuel 230, cargo 5. The listed complement omits an astrogator; no additional crew silently added.'}),
+  stock({id:'laboratory-hg2022',name:'Type L Laboratory Ship — High Guard',page:'185',tons:360,thrust:2,jump:2,power:180,rooms:20,common:15,crew:{348:1,349:1},
+    extras:{G5:'Dispersed Structure',F67:'Computer/10',E112:'Improved',...labCraft,D229:'Docking Clamp, Type II',D297:'Advanced Probe Drone',I297:15,D304:'Laboratory',I304:20,F46:'None',H46:0},
+    description:'360-ton hull with external 40-ton research pinnace; rated for 400 tons.',
+    notes:'The research pinnace uses a modified fuel/cargo container and processor; the standard selectable Pinnace is used as the carried-craft starting point, not a fully modelled separate research refit. Published cargo 22 and craft price MCr9.825; current catalogue prices and external mass accounting remain visible. ATV is on the pinnace. Source prints no separate mothership fuel processor.'}),
+  stock({id:'laboratory-core2022',name:'Type L Laboratory Ship — Core',book:core,page:'206',tons:400,thrust:2,jump:2,power:180,rooms:20,common:15,crew:{...basicCrew,359:1},
+    extras:{G5:'Standard',F67:'Computer/10',E112:'Improved',...labCraft,D297:'Probe Drone',I297:15,D304:'Laboratory',I304:25,F46:'None',H46:0},
+    description:'400-ton standard hull with internal pinnace dock and 100 tons of labs.',
+    notes:'Core prints cargo 3 and an ambiguous additional 1-ton pinnace entry. Current catalogue uses a 44-ton docking space with the carried pinnace priced separately. ATV remains on the pinnace, not in a separate bay.'}),
+  stock({id:'patrol-corvette-hg2022',name:'Type T Patrol Corvette — High Guard',page:'187',tons:400,thrust:4,jump:3,power:300,rooms:12,low:4,common:10,crew:patrolCrew,
+    extras:{G346:'Military',F8:'Crystaliron',I8:4,F67:'Computer/15',E112:'Military Grade',...patrolWeapons,...patrolCraft,H46:80,F72:'Evade/1',F73:'Fire Control/1',
+      B362:8,F362:'Staterooms, Double Occupancy',F354:'Staterooms, Double Occupancy'},
+    description:'M4/J3 patrol craft with four triple turrets, boat and G/carrier.',
+    notes:'Published cargo 43. The selected G/carrier catalogue entry is TL15 despite the TL12 parent hull; this is a published carried-craft combination, not permission to raise parent technology. Preserve reactor and show any diagnostic.'}),
+  stock({id:'patrol-corvette-core2022',name:'Type T Patrol Corvette — Core',book:core,page:'208',tons:400,thrust:4,jump:3,power:405,rooms:12,low:4,common:10,crew:patrolCrew,
+    extras:{G346:'Military',F8:'Crystaliron',I8:4,F67:'Computer/15',E112:'Military Grade',...patrolWeapons,...patrolCraft,H46:80,F44:2,F72:'Evade/1',F73:'Fire Control/1',
+      B362:8,F362:'Staterooms, Double Occupancy',F354:'Staterooms, Double Occupancy'},
+    description:'Core M4/J3, 405-power reactor and 2 extra tons of boat fuel.',
+    notes:'Core prints 20 tons streamlined armour and 38 cargo. Current armour calculation uses 24. The carried G/carrier is a higher-TL vehicle; preserve source equipment and review diagnostics.'}),
+  stock({id:'donosev-hg2022',name:'Donosev Survey Scout — High Guard',page:'191',tl:14,tons:400,thrust:3,jump:3,power:210,weeks:8,rooms:10,common:10,crew:{348:1,349:1,351:2,359:1},
+    extras:{...surveyFit,G5:'Dispersed Structure',B364:5,D364:'Scientist',F364:'Staterooms'},
+    description:'M3/J3 survey scout with three air/rafts and cutter/module stowage.',
+    notes:'The detachable 30-ton cutter module is an empty dock allocation, not an additional powered vessel. Five scientists are recorded as custom crew. Published cargo 21; current reduced-size drive and docking formulas determine totals.'}),
+  stock({id:'donosev-core2022',name:'Donosev Survey Scout — Core',book:core,page:'212',tl:14,tons:400,thrust:2,jump:3,power:210,weeks:8,rooms:10,common:10,crew:{348:1,349:1,351:2,352:1},
+    extras:{...surveyFit,G5:'Standard'},
+    description:'Core standard hull, stated Thrust 2 and reduced-size J3.',
+    notes:'Core lists Thrust 2 with 12 tons but a 16 MCr drive price, an inconsistent row. Preserve the stated rating, not a fabricated balancing component. Core complement differs from High Guard.'}),
+  stock({id:'dragon-hg2022',name:'Dragon System Defence Boat',page:'193',tl:13,tons:400,thrust:7,jump:0,power:450,weeks:16,rooms:10,common:10,crew:{347:1,348:3,349:1,351:2,352:1,354:6,355:3,359:1,360:1},
+    extras:{G346:'Military',F10:'Reinforced',F11:'Stealth (Improved)',F12:'Radiation Shielding',F8:'Crystaliron',I8:13,
+      F54:'Holographic',F67:'Computer/25',G68:true,F69:'Computer/20',G70:true,E112:'Improved',
+      E113:'Sensor Station',I113:2,E114:'Countermeasures Suite',I114:1,E116:'Extended Arrays',I116:1,E124:'Enhanced Signal Processing',I124:1,
+      D136:'Small',F136:'Missile Bay',I136:1,N136:'High Technology',O136:'Size Reduction',P136:'Size Reduction',Q136:'Size Reduction',
+      ...particleBarbettes,E183:'PD Laser Battery, Type II',I183:1,D194:'Missiles',H194:480,
+      F205:'Manoeuvre Drive',F206:'Power Plant',F207:'Fuel',F208:'Bridge',F209:'Sensors',F210:'Weapons',F211:'Explosives',
+      D278:'Armoury',I278:1,D311:'Biosphere',I311:8,D314:'Medical Bay',I314:1,D298:'Repair Drones',I298:400,D290:'Training Facilities',I290:2,D327:'Workshop',I327:1,
+      F71:'Auto-Repair/1',F72:'Evade/1',F73:'Fire Control/2',
+      F348:'Staterooms, Double Occupancy',F351:'Staterooms, Double Occupancy',F354:'Staterooms, Double Occupancy',F355:'Staterooms, Double Occupancy'},
+    description:'Thrust 7 non-jump defence boat with missile bay and point defence.',
+    notes:'Published cargo 18; retains the three size-reduction advantages, battery and armoured bulkheads. Current rules may differ on armour limits, fitting power or bulkhead area; no forced cargo values. Crew berth allocations are illustrative.'}),
+  stock({id:'nishemani-hg2022',name:'Nishemani Corsair',page:'195–196',tl:15,tons:400,thrust:3,jump:2,power:230,rooms:10,low:20,common:10,crew:{348:1,349:1,351:2,354:3},
+    extras:{G5:'Standard',F8:'Bonded Superdense',I8:5,E30:'Fusion (TL 15)',F67:'Computer/10',E112:'Advanced',
+      F143:'Triple Turret',I143:3,F144:'Beam Laser',I144:1,
+      D228:'Empty',H228:100,I228:0,D229:'Docking Space',I229:1,
+      D267:'Adjustable Hull (Improved)',D282:'Forced Linkage Apparatus (Advanced)',F45:'Fuel Scoops',H46:80,
+      B362:4,F362:'Staterooms, Double Occupancy',F354:'Staterooms, Double Occupancy'},
+    description:'M3/J2 corsair with empty 100-ton capture dock and adjustable hull.',
+    notes:'The source crew table totals eleven despite narrative reference to ten. Thugs are mapped to the marine role; no invented complement. The combined cargo/docking space is kept as a dock allocation; published residual cargo 45.5. Current engine computes the cost and any power shortfall.'})
 );
 
 examples.push(...stockShips);
