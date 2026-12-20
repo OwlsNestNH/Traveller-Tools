@@ -43,7 +43,7 @@ await context.addInitScript(() => {
 const page = await context.newPage();
 page.setDefaultTimeout(30000);
 const ready = async () => {
-  await page.locator('#stage-nav button[data-section="hull"]').waitFor();
+  await page.locator('#jump-section').waitFor();
   await page.waitForFunction(() => {
     const status = document.querySelector('#draft-status')?.textContent;
     return !!status && !['Loading…','Saving…'].includes(status) && !!document.querySelector('#summary-metrics .cost-total .metric-value')?.textContent;
@@ -52,38 +52,46 @@ const ready = async () => {
 const metrics = async (selector = '#summary-metrics') => page.locator(selector + ' .metric').evaluateAll(rows => Object.fromEntries(rows.map(row => [row.querySelector('dt').textContent,row.querySelector('dd').textContent])));
 const cost = () => page.locator('#summary-metrics .cost-total .metric-value').textContent();
 const openStage = async stage => {
-  await page.locator('#stage-nav button[data-section="' + stage + '"]').click();
+  if (await page.locator('#view-worksheet').getAttribute('aria-pressed') !== 'true') await page.locator('#view-worksheet').click();
+  await page.locator('#jump-section').selectOption(stage);
   await page.waitForFunction(id => document.getElementById('section-' + id)?.open === true, stage);
 };
 const field = (stage, name) => page.locator('#section-' + stage + ' [data-field="' + name + '"]');
 const fieldBox = (stage, name) => page.locator('#section-' + stage + ' .field').filter({has:page.locator('[data-field="' + name + '"]')});
-const change = async (stage, field, value) => {
+const ensureField = async (stage, name) => {
   await openStage(stage);
-  const control = page.locator('#section-' + stage + ' [data-field="' + field + '"]');
+  const control = field(stage, name);
+  const more = page.locator('#more-rows-' + stage);
+  if (!(await control.count()) && await more.count() && await more.getAttribute('aria-expanded') !== 'true') await more.click();
+  // Technology controls are created when their worksheet detail is opened.
+  // Use the same visible controls a user would, never mutate DOM state in tests.
+  const details = page.locator('#section-' + stage + ' details.worksheet-row-details:not([open]) > summary');
+  while (!(await control.isVisible()) && await details.count()) {
+    const heading = details.first(), id = await heading.getAttribute('id');
+    await heading.click();
+    await page.waitForFunction(id => {
+      const detail = document.getElementById(id)?.parentElement;
+      return detail?.open && detail.querySelector('.worksheet-fields')?.childElementCount > 0;
+    }, id);
+  }
+  await control.waitFor({state:'visible'});
+  return control;
+};
+const change = async (stage, name, value) => {
+  const control = await ensureField(stage, name);
   const type = await control.evaluate(element => element.tagName === 'SELECT' ? 'select' : element.type);
   if (type === 'select') await control.selectOption(String(value));
   else if (type === 'checkbox') await control.setChecked(value);
   else { await control.fill(String(value)); await control.press('Tab'); }
   await ready();
 };
-const override = async (stage, name) => {
-  await openStage(stage);
-  await fieldBox(stage,name).getByRole('button',{name:'Override',exact:true}).click();
-  await ready();
-};
-const addFamily = async (stage, family, label) => {
-  await openStage(stage);
-  const box=page.locator('[data-family-id="' + family + '"]');
-  const search=box.locator('input[type="search"]');
-  if(await search.count()) await search.fill('');
-  await box.locator('.family-picker select').selectOption({label});
-  await box.locator('.family-picker button').click();
-  await ready();
-};
 const removeBlock = async (stage, block) => {
   await openStage(stage);
-  await page.locator('[data-block-id="' + block + '"] > .installation-body > .installation-actions button').click();
-  await page.locator('[data-block-id="' + block + '"]').waitFor({state:'detached'});
+  await page.locator('#row-' + stage + '-' + block + '-remove').click();
+  await page.waitForFunction(id => {
+    const row = document.querySelector('[data-block-id="' + id + '"]');
+    return !row || row.dataset.fitted === 'false';
+  }, block);
   await ready();
 };
 const fill = async (id, value) => { const input = page.locator('#' + id); await input.fill(String(value)); await input.press('Tab'); await ready(); };
@@ -127,26 +135,74 @@ try {
   equal('default cargo is 131 dTons', summary['Cargo available'], '131 dT');
   equal('default Hull is 80', summary['Hull points'], '80');
   equal('default maintenance is Cr2960.83', summary['Monthly maintenance'], 'Cr 2,960.83');
+  equal('the first view opens only the main hull, drive and power worksheet groups',await page.locator('#ledger > #section-editors > details[open]').evaluateAll(rows=>rows.map(row=>row.dataset.section)),['hull','drives','power']);
+  equal('construction navigation has only the worksheet and option-reference views',await page.locator('#stage-nav > button').allTextContents(),['Worksheet','Options & references']);
+  check('all source stages are available in the worksheet jump menu',await page.locator('#jump-section option').count()>=23);
+  for(const stage of ['screens','ammunition','protection','subcraft','options','crew','cargo']) check(stage + ' worksheet group is offered',await page.locator('#jump-section option[value="'+stage+'"]').count()===1);
+  check('every displayed construction input belongs to a worksheet row',await page.locator('[data-field]').evaluateAll(inputs=>inputs.length>0&&inputs.every(input=>input.closest('#ledger tr[data-worksheet-row]'))));
+  equal('the hull worksheet places editable choices beside allocation results',await page.locator('#section-hull .worksheet-table thead th').allTextContents(),['Component','Configuration / quantity','Used dT','Power used','MCr']);
+  equal('the hull row shows the engine cost beside its displacement input',await page.locator('#row-hull-hull-row-4 .worksheet-result').last().textContent(),'10');
+  await layout('initial worksheet');
+  await page.screenshot({path:path.join(out,'ship-builder-worksheet-desktop.png'),fullPage:false});
+  await page.screenshot({path:path.join(out,'ship-builder-worksheet-initial.png'),fullPage:true});
+  const fittedHullRows=await page.locator('#section-hull tr[data-worksheet-row]').count();
+  await page.locator('#more-rows-hull').click();
+  check('more option rows opens optional hull choices on the same worksheet',await page.locator('#section-hull tr[data-worksheet-row]').count()>fittedHullRows);
+  await page.locator('#more-rows-hull').click();
+  equal('collapsing optional rows restores the compact hull worksheet',await page.locator('#section-hull tr[data-worksheet-row]').count(),fittedHullRows);
+  await page.locator('#show-all-rows').check();
+  check('All option rows exposes the remaining source rows without another editor',await page.locator('#section-hull tr[data-worksheet-row]').count()>fittedHullRows);
+  await page.locator('#show-all-rows').uncheck();
+  equal('turning off All option rows restores the compact worksheet',await page.locator('#section-hull tr[data-worksheet-row]').count(),fittedHullRows);
+  await openStage('life-support');
   equal('new designs use a 28-day budget',await field('life-support','accountingDays').inputValue(),'28');
   equal('new designs use a 28-day base rate period',await field('life-support','ratePeriodDays').inputValue(),'28');
+  check('computed stores stay read-only until manual load mode is selected',await field('life-support','lssUnits').evaluate(input=>input.readOnly));
   equal('default operating projection identifies the 28-day month',await page.locator('[data-projection-group="operating"] > summary').textContent(),'Budget · 28 days');
   equal('fresh CI context has no saved ships', await page.locator('#saved-design option').count(), 1);
   check('the page identifies alpha coverage', (await page.locator('.alpha').textContent()).includes('Alpha'));
   check('the scope disclosure includes source qualifications', (await page.locator('#coverage-content').textContent()).includes('independent book audit'));
   const credit='Based on Technetium’s MGT2 High Guard Worksheet v1.30.05.';
   equal('Technetium receives visible source credit',await page.locator('main.shell > footer .source-credit').textContent(),credit);
-  check('all source stages are available',await page.locator('#stage-nav button[data-section]').count()>=22);
-  for(const stage of ['screens','ammunition','protection','subcraft','options','crew','cargo']) check(stage + ' stage is offered',await page.locator('#stage-nav button[data-section="'+stage+'"]').count()===1);
-  const sourceToggle = page.getByRole('checkbox',{name:'Show source references',exact:true});
-  const fieldSource = page.locator('#section-hull .field .source').first();
-  check('repeated source references are hidden by default', !(await sourceToggle.isChecked()) && await fieldSource.isHidden());
-  check('the author credit is not hidden with source references',await page.locator('main.shell > footer .source-credit').isVisible());
-  await sourceToggle.check();
-  check('source-reference toggle reveals field citations', await fieldSource.isVisible());
-  await sourceToggle.uncheck();
-  check('source-reference toggle hides citations again', await fieldSource.isHidden());
+  const beforeReferences=(await exportDesign()).design;
+  const savedBeforeReferences=await page.evaluate(key=>localStorage.getItem(key),storeKey);
+  const statusBeforeReferences=await page.locator('#draft-status').textContent();
+  await openStage('hull');
+  await page.locator('#row-hull-hull-defenses-r8-reference').click();
+  check('a worksheet row opens its separate option-reference pane',await page.locator('#option-references').isVisible()&&await page.locator('#construction-workspace').isHidden());
+  equal('the reference pane opens on the requested component',await page.locator('#reference-component').inputValue(),'hull-defenses-r8');
+  await page.locator('#reference-setting').selectOption('Main!F8');
+  check('references mark the current armour choice',/None/.test(await page.locator('.reference-table tr.is-current').textContent()));
+  check('references expose unavailable options and their reasons',/Bonded Superdense/.test(await page.locator('.reference-table tr.reference-unavailable').allTextContents().then(values=>values.join(' '))));
+  check('an option with no citation explicitly reports the missing book and page',/No book\/page recorded/.test(await page.locator('.reference-table tr.is-current').textContent()));
+  await page.locator('#reference-search').fill('Crystaliron');
+  equal('reference search narrows the option list',await page.locator('.reference-table tbody tr').count(),1);
+  check('Crystaliron keeps the exact worksheet book, page and provenance',await page.locator('.reference-table tbody tr').evaluate(row=>['Crystaliron','High Guard 2022','p13','Hull!N39'].every(text=>row.textContent.includes(text))));
+  equal('filtering references retains keyboard focus',await page.evaluate(()=>document.activeElement.id),'reference-search');
+  equal('reference results contain no construction inputs or install actions',await page.locator('.reference-table input, .reference-table select, .reference-table button').count(),0);
+  await page.screenshot({path:path.join(out,'ship-builder-references-desktop.png'),fullPage:false});
+  await page.locator('#reference-section').focus();
+  await page.locator('#reference-section').selectOption('power');
+  equal('changing the reference section preserves keyboard focus',await page.evaluate(()=>document.activeElement.id),'reference-section');
+  await page.locator('#reference-component').selectOption('power-reactor-r30');
+  await page.locator('#reference-setting').selectOption('Main!E30');
+  await page.locator('#reference-search').fill('Fusion (TL 8)');
+  check('changing reference filters shows the selected setting source',/High Guard 2022.*p17/.test(await page.locator('.reference-table tbody').textContent()));
+  await page.locator('#reference-back').click();
+  await ready();
+  equal('Back to worksheet focuses the corresponding construction choice',await page.evaluate(()=>document.activeElement?.dataset.field),'Main!E30');
+  await page.locator('#view-references').click();
+  await page.locator('#reference-section').selectOption('custom');
+  equal('records references describe the current entries',await page.locator('#reference-setting').inputValue(),'customComponents');
+  equal('a records reference is read-only',await page.locator('#option-references [data-field], #option-references [data-parent-field]').count(),0);
+  await page.locator('#reference-back').click();await ready();
+  equal('Back to worksheet gives an empty record list a usable keyboard target',await page.evaluate(()=>document.activeElement.id),'records-custom-customComponents-add');
+  equal('browsing options and sources cannot change the draft',(await exportDesign()).design,beforeReferences);
+  equal('browsing options and sources leaves saved bytes unchanged',await page.evaluate(key=>localStorage.getItem(key),storeKey),savedBeforeReferences);
+  equal('reference navigation does not mark the design dirty',await page.locator('#draft-status').textContent(),statusBeforeReferences);
+  check('the source credit remains visible after returning from references',await page.locator('main.shell > footer .source-credit').isVisible());
   await page.locator('#coverage>summary').click();
-  check('scope disclosure retains its source with the toggle off', await page.locator('#coverage-content .source').first().isVisible());
+  check('scope disclosure retains its source qualifications', await page.locator('#coverage-content .source').first().isVisible());
   await page.locator('#coverage>summary').click();
   equal('full internal life support uses 800 units and three crew', (await metrics('#life-support-metrics'))['Daily use'], '3 units/day');
 
@@ -160,12 +216,35 @@ try {
   equal('legacy hull maps to its source input',migrated.inputs['Main!G4'],200);
   equal('legacy pilot accommodation uses the exact source label',migrated.inputs['Main!F348'],'Staterooms');
   equal('legacy import retains the reference cost',await cost(),'MCr 35.53');
-  equal('unused legacy turret slots stay collapsed and absent',await page.locator('[data-family-id="weapons-turrets"] .installation-block').count(),0);
+  await openStage('weapons');
+  equal('an unused legacy turret is an empty worksheet row',await page.locator('[data-block-id="weapons-turrets-r143"]').getAttribute('data-fitted'),'false');
+  equal('legacy turret and loadout quantities remain zero',[await field('weapons','Main!I143').inputValue(),await field('weapons','Main!I144').inputValue()],['0','0']);
   await page.locator('#example-design').selectOption('small-craft-25');
   await page.locator('#load-example').click();await ready();
   equal('small-craft example is available below 100 tons',(await metrics())['Hull displacement'],'25 dT');
   equal('small craft retains its source cockpit',(await exportDesign()).design.inputs['Main!F53'],'Cockpit');
   await page.locator('#new-design').click();await ready();
+
+  await openStage('hull');
+  const hullTonnage=field('hull','Main!G4');
+  await hullTonnage.fill('250');
+  await hullTonnage.press('Tab');await ready();
+  equal('editing a worksheet hull cell immediately updates displacement',(await metrics())['Hull displacement'],'250 dT');
+  equal('the same hull edit updates Cluster Truck internal stores',(await metrics('#life-support-metrics'))['Internal stowage'],'1,000 units');
+  equal('committing a cell with Tab preserves the next visible keyboard target',await page.evaluate(()=>document.activeElement.id),'field-hull-Main-G4-reset');
+  await page.keyboard.press('Shift+Tab');
+  equal('Shift Tab returns from the reset action to the edited cell',await page.evaluate(()=>document.activeElement.id),'field-hull-Main-G4');
+  await change('hull','Main!G4',200);
+  equal('restoring hull tonnage restores construction and internal stores',[await cost(),(await metrics('#life-support-metrics'))['Internal stowage']],['MCr 35.53','800 units']);
+
+  await openStage('power');
+  check('the automatic power result permits direct worksheet editing',await field('power','Main!H30').evaluate(input=>!input.readOnly&&input.value==='60'));
+  await change('power','Main!H30',90);
+  const manualPower=(await exportDesign()).design;
+  equal('direct reactor editing sets the existing manual mode atomically',[manualPower.autoPower,manualPower.inputs['Main!H30'],(await metrics())['Power generated']],[false,90,'90']);
+  await change('power','autoPower',true);
+  equal('the existing automatic sizing switch restores required reactor output',(await metrics())['Power generated'],'60');
+  equal('automatic reactor sizing restores the baseline construction cost',await cost(),'MCr 35.53');
 
   equal('source TL minimum is 5',await field('hull','Main!D4').getAttribute('min'),'5');
   equal('source TL maximum is 30',await field('hull','Main!D4').getAttribute('max'),'30');
@@ -176,11 +255,12 @@ try {
   check('low-TL incompatibility is explained',/outside|tech|TL/i.test(await page.locator('#issues').textContent()));
   await change('hull','Main!D4',30);
   equal('TL30 is supported without the old TL15 cutoff',(await exportDesign()).design.inputs['Main!D4'],30);
-  await addFamily('hull','hull-defenses','Armour: Bonded Superdense');
+  await change('hull','Main!F8','Bonded Superdense');
+  await change('hull','Main!I8',1);
   equal('advanced source armour can be installed',await field('hull','Main!F8').inputValue(),'Bonded Superdense');
   await change('hull','Main!D4',12);
   equal('lowering TL retains installed incompatible armour',await field('hull','Main!F8').inputValue(),'Bonded Superdense');
-  check('retained incompatible armour has a disabled option with a reason',await field('hull','Main!F8').locator('option:checked').evaluate(o=>o.disabled&&/Unavailable/.test(o.textContent)));
+  check('retained incompatible armour has a disabled option with a reason',await field('hull','Main!F8').locator('option:checked').evaluate(o=>o.disabled&&/unavailable/i.test(o.textContent)&&!!o.title));
   await removeBlock('hull','hull-defenses-r8');
   equal('removing the incompatible installation restores baseline',await cost(),'MCr 35.53');
 
@@ -194,10 +274,11 @@ try {
   equal('restoring design type restores price', await cost(), 'MCr 35.53');
 
   await openStage('common-areas');
-  check('automatic source formula displays a read-only result',await field('common-areas','Main!H396').evaluate(x=>x.readOnly&&x.value==='4'));
-  await override('common-areas','Main!H396');
+  check('automatic common areas are directly editable in their worksheet row',await field('common-areas','Main!H396').evaluate(x=>!x.readOnly&&x.value==='4'));
+  equal('the editable automatic result retains its Auto status',await fieldBox('common-areas','Main!H396').getAttribute('data-mode'),'automatic');
   await change('common-areas','Main!H396',8);
   equal('manual source override reaches JSON',(await exportDesign()).design.inputs['Main!H396'],8);
+  equal('direct editing changes the worksheet cell to manual mode',await fieldBox('common-areas','Main!H396').getAttribute('data-mode'),'manual');
   await fieldBox('common-areas','Main!H396').getByRole('button',{name:'Use automatic default',exact:true}).click();await ready();
   check('reset removes the manual override instead of freezing its result',!Object.hasOwn((await exportDesign()).design.inputs,'Main!H396'));
   equal('reset restores the automatic common area result',await field('common-areas','Main!H396').inputValue(),'4');
@@ -219,11 +300,13 @@ try {
   await page.getByRole('button',{name:'Remove item 1 from Custom components',exact:true}).click();
   equal('removing a record restores cargo', (await metrics())['Cargo available'], '131 dT');
   equal('removing a record restores price', await cost(), 'MCr 35.53');
-  await addFamily('weapons','weapons-turrets','Single Turret');
-  await override('weapons','Main!F144');
+  await change('weapons','Main!F143','Single Turret');
+  await change('weapons','Main!I143',1);
+  equal('an inline mount quantity contributes its construction cost',await cost(),'MCr 35.78');
   await change('weapons','Main!F144','Pulse Laser');
+  await change('weapons','Main!I144',1);
   equal('a weapon dropdown updates the source loadout', (await exportDesign()).design.inputs['Main!F144'], 'Pulse Laser');
-  check('installed weapon accounting changes the cost', await cost() !== 'MCr 35.53');
+  equal('an inline weapon quantity adds its cost to the selected mount',await cost(),'MCr 36.98');
   await removeBlock('weapons','weapons-turrets-r143');
   equal('removing the weapon restores the reference price', await cost(), 'MCr 35.53');
 
@@ -270,15 +353,15 @@ try {
   equal('28-day LSS mode budgets consumption at the configured unit price',(await metrics('[data-projection-group="operating"]'))['Consumed LSS'],'Cr 12,600');
   equal('28-day LSS mode includes cabin overhead once',(await metrics('[data-projection-group="operating"]'))['Support total'],'Cr 16,600');
   equal('changing budget mode preserves stores and endurance',await metrics('#life-support-metrics'),unchangedStores);
-  check('LSS help identifies the active accounting mode',/LSS mode selected/.test(await fieldBox('life-support','consumablesMode').textContent()));
+  check('LSS help identifies the active accounting mode',/LSS mode selected/.test(await field('life-support','consumablesMode').getAttribute('title')));
   await change('life-support','consumablesMode',false);
   equal('unchecking Use LSS restores the existing core schema value',(await exportDesign()).design.consumablesMode,'core');
   equal('unchecking Use LSS restores Core support charges',(await metrics('[data-projection-group="operating"]'))['Support total'],'Cr 7,000');
   equal('Core mode retains LSS stores and endurance',await metrics('#life-support-metrics'),unchangedStores);
   await change('life-support','consumablesMode',true);
-  await addFamily('crew','crew-passengers','Middle');
+  await change('crew','Main!F366','Staterooms');
   await change('crew','Main!B366',7);
-  await addFamily('crew','crew-passengers','Low');
+  await change('crew','Main!F368','Low Berths');
   await change('crew','Main!B368',20);
   supplies = await metrics('#life-support-metrics');
   equal('crew, awake passengers and frozen passengers consume 12 LSS/day', supplies['Daily use'], '12 units/day');
@@ -362,6 +445,10 @@ try {
   const harrier=(await exportDesign()).design;
   equal('Harrier opens with the approved advantage override',harrier.allowAdditionalAdvantages,true);
   equal('Harrier retains the three explicit four-point advantages',['O24','P24','Q24'].map(cell=>harrier.inputs['Main!'+cell]),['Early Jump','Size Reduction','Stealth Jump']);
+  await ensureField('drives','Main!O24');
+  equal('Harrier advantages are editable inside the FTL worksheet row',await Promise.all(['O24','P24','Q24'].map(cell=>field('drives','Main!'+cell).inputValue())),['Early Jump','Size Reduction','Stealth Jump']);
+  check('technology and advantages expand within the worksheet',await field('drives','Main!O24').evaluate(input=>!!input.closest('#ledger tr[data-worksheet-row] details.worksheet-row-details[open]')));
+  equal('opening technology detail does not alter the published example',(await exportDesign()).design,harrier);
   check('Harrier exposes review status',await page.locator('#design-status').evaluate(element=>element.classList.contains('review')));
   const harrierPrint=await page.locator('#print-sheet').textContent();
   check('Harrier print preserves all selected advantages and the referee warning',['Early Jump','Size Reduction','Stealth Jump','referee review'].every(text=>harrierPrint.includes(text)));
@@ -404,8 +491,10 @@ try {
 
   // Exercise the same accessible controls at every supported layout, including
   // an editable record and the long quirk descriptions, not only the empty page.
-  await addFamily('weapons','weapons-turrets','Single Turret');
-  await override('weapons','Main!F144');
+  await change('weapons','Main!F143','Single Turret');
+  await change('weapons','Main!I143',1);
+  await change('weapons','Main!F144','Pulse Laser');
+  await change('weapons','Main!I144',1);
   while(await page.locator('#section-editors > details[open] > summary').count()) await page.locator('#section-editors > details[open] > summary').first().click();
   for (const width of [1440,768,390,320]) {
     await page.setViewportSize({width,height:1000});
@@ -416,6 +505,9 @@ try {
     await openStage('life-support');
     await page.locator('#field-life-support-lssUnits').focus();
     equal('life-support quantity is keyboard reachable at ' + width + 'px', await page.evaluate(() => document.activeElement.id), 'field-life-support-lssUnits');
+    await page.locator('#field-life-support-lssUnits').fill('1051');
+    await page.locator('#field-life-support-lssUnits').press('Tab'); await ready();
+    equal('committed quantity edits preserve Tab focus at ' + width + 'px',await page.evaluate(()=>document.activeElement.id),'row-life-support-life-support-field-consumablesMode-reference');
     await page.locator('#field-life-support-lssUnits').fill('1050');
     await page.locator('#field-life-support-lssUnits').press('Tab'); await ready();
     equal('life-support values survive responsive editing at ' + width + 'px', (await metrics('#life-support-metrics'))['Cargo overflow'], '250 units · 2.5 dT');
@@ -430,6 +522,19 @@ try {
     await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0,0); });
     await page.waitForFunction(() => window.scrollY === 0);
     await page.screenshot({path:path.join(out,'ship-builder-' + width + '.png'),fullPage:true});
+    if(width===320){
+      const beforeMobileReferences=(await exportDesign()).design;
+      await openStage('hull');
+      await page.locator('#row-hull-hull-defenses-r8-reference').click();
+      await page.locator('#reference-setting').selectOption('Main!F8');
+      await page.locator('#reference-search').fill('Crystaliron');
+      check('book and page details remain available at 320px',await page.locator('.reference-table tbody').evaluate(table=>table.textContent.includes('High Guard 2022')&&table.textContent.includes('p13')));
+      await layout('option references 320px');
+      await page.screenshot({path:path.join(out,'ship-builder-references-320.png'),fullPage:true});
+      await page.locator('#reference-back').click();await ready();
+      equal('mobile reference browsing preserves every construction choice',(await exportDesign()).design,beforeMobileReferences);
+      equal('mobile reference browsing leaves named saves unchanged',await page.evaluate(key=>localStorage.getItem(key),storeKey),savedBeforeBadImport);
+    }
   }
   await page.setViewportSize({width:1440,height:1000});
   await removeBlock('weapons','weapons-turrets-r143');

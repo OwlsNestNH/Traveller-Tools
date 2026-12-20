@@ -16,7 +16,7 @@
     <div class="toolbar" aria-label="Design actions">
       <button id="new-design" type="button">New ship</button>
       <button id="save-design" class="primary" type="button">Save design</button>
-      <a href="#design-files">Open / import</a>
+      <a id="open-designs" href="#design-files">Open / import</a>
       <button id="print-design" type="button">Print sheet</button>
       <a href="../../index.html">All tools</a>
     </div>
@@ -27,16 +27,19 @@
       <div class="identity-status"><span id="draft-status">Loading…</span><p id="source-note" class="help"></p></div>
     </section>
     <p id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></p>
-    <nav id="stage-nav" class="stage-nav" aria-label="Construction sections"><a href="#construction">Worksheet</a><a href="#design-files">Design files</a></nav>
+    <nav id="stage-nav" class="stage-nav" aria-label="Worksheet and references"><a href="#construction">Worksheet</a></nav>
     <div id="compact-summary" class="compact-summary" aria-label="Current design totals"></div>
-    <div class="workspace">
+    <section id="option-references" class="panel option-references" tabindex="-1" aria-labelledby="option-references-title" hidden>
+      <header class="panel-heading"><h2 id="option-references-title">Options &amp; references</h2></header>
+      <div id="option-references-content"></div>
+    </section>
+    <div id="construction-workspace" class="workspace">
       <div class="construction-column">
         <section id="construction" class="panel construction" tabindex="-1" aria-labelledby="construction-title">
-          <header class="panel-heading"><div><p class="eyebrow">Construction ledger</p><h2 id="construction-title">Ship worksheet</h2></div><div class="worksheet-options"><label for="show-sources" class="source-toggle"><input id="show-sources" type="checkbox">Show source references</label><button id="expand-editors" type="button">Open all sections</button></div></header>
+          <header class="panel-heading"><h2 id="construction-title">Ship worksheet</h2><div class="worksheet-options"><label for="show-all-rows" class="source-toggle"><input id="show-all-rows" type="checkbox">All option rows</label><label for="show-unavailable" class="source-toggle"><input id="show-unavailable" type="checkbox">Unavailable choices</label><button id="expand-editors" type="button">Open all sections</button></div></header>
           <p id="ledger-note" class="panel-note">Loading the construction worksheet…</p>
           <div id="ledger"></div>
         </section>
-        <div id="section-editors" class="section-editors" aria-label="Ship construction editors"></div>
         <details id="design-notes" class="panel editor-section">
           <summary>Design notes</summary>
           <div class="editor-body"><label for="ship-notes">Notes<textarea id="ship-notes" rows="3" maxlength="5000" placeholder="Purpose, assumptions or referee decisions"></textarea></label><p class="help">Notes are saved with this design and included in its JSON backup.</p></div>

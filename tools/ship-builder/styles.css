@@ -1193,6 +1193,365 @@ footer {
     font-size:.78rem
   }
 }
+/* The construction worksheet is the editor; option references have their own view. */
+.stage-nav {
+  align-items:center;
+  gap:4px;
+}
+.section-jump {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin-left:auto;
+  color:#fff;
+  font-size:.75rem;
+  font-weight:400;
+}
+.section-jump select {
+  width:230px;
+  min-height:32px;
+  padding:4px 7px;
+  color:var(--text);
+  font-size:.78rem;
+}
+.compact-summary {
+  position:sticky;
+  top:0;
+  z-index:10;
+  padding:5px 0;
+  margin-bottom:2px;
+  background:var(--bg);
+}
+.summary {
+  top:58px;
+}
+.worksheet-groups {
+  display:block;
+  margin:0;
+}
+.worksheet-section,.option-references,.construction,[data-field] {
+  scroll-margin-top:72px;
+}
+.worksheet-section>summary {
+  min-height:35px;
+  padding:7px 8px;
+  border-top:1px solid var(--line);
+  background:#e3ece3;
+  color:#214b2c;
+  font-size:.84rem;
+  font-weight:700;
+  cursor:pointer;
+}
+.worksheet-section>summary:hover {
+  background:#d5e4d6;
+}
+.section-count {
+  margin-left:9px;
+  color:var(--muted);
+  font-size:.7rem;
+  font-weight:400;
+}
+.editable-worksheet thead th:first-child {width:17%;text-align:left}
+.editable-worksheet thead th:nth-child(2) {width:49%;text-align:left}
+.editable-worksheet thead th:nth-child(3) {width:11%}
+.editable-worksheet thead th:nth-child(4) {width:11%}
+.editable-worksheet thead th:nth-child(5) {width:12%}
+.editable-worksheet>thead>tr>th {
+  background:#f0f4ef;
+  padding:4px 7px;
+}
+.editable-worksheet>tbody>tr>th,.editable-worksheet>tbody>tr>td {
+  padding:6px 7px;
+  border-top:1px solid #cad5ca;
+}
+.editable-worksheet>tbody>tr:focus-within {
+  background:#f0f6ed;
+}
+.worksheet-row-name {
+  display:block;
+  font-weight:600;
+  line-height:1.3;
+}
+.worksheet-row-state {
+  display:block;
+  margin-top:3px;
+  color:var(--muted);
+  font-size:.67rem;
+}
+.row-reference {
+  display:block;
+  min-height:28px;
+  padding:4px 0;
+  border:0;
+  background:none;
+  color:var(--accent);
+  font-size:.66rem;
+  text-align:left;
+  text-decoration:underline;
+  text-underline-offset:2px;
+}
+.worksheet-fields {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));
+  align-items:start;
+  gap:5px 7px;
+  min-width:0;
+}
+.worksheet-fields>.records-control {
+  grid-column:1/-1;
+  min-width:0;
+}
+.worksheet-field label {
+  gap:3px;
+  font-size:.7rem;
+  line-height:1.25;
+}
+.worksheet-field input,.worksheet-field select {
+  min-height:32px;
+  padding:4px 5px;
+  border-radius:2px;
+  font-size:.79rem;
+}
+.worksheet-field input[type=number] {
+  font-variant-numeric:tabular-nums;
+}
+.worksheet-field[data-mode=automatic] input,.worksheet-field[data-mode=automatic] select {
+  background:#e9eeea;
+}
+.worksheet-field input[readonly] {
+  color:var(--muted);
+}
+.worksheet-field .checkbox-label {
+  min-height:32px;
+  padding-top:3px;
+}
+.worksheet-field .help {
+  font-size:.68rem;
+  line-height:1.3;
+}
+.worksheet-field .field-actions button {
+  min-width:29px;
+  min-height:32px;
+  padding:3px 6px;
+  font-size:1rem;
+}
+.worksheet-field .field-mode {
+  font-size:.6rem;
+  margin-left:4px;
+}
+.worksheet-row-details {
+  margin-top:5px;
+}
+.worksheet-row-details>summary {
+  min-height:28px;
+  padding:5px 0;
+  color:var(--accent);
+  font-size:.7rem;
+  cursor:pointer;
+}
+.worksheet-row-details[open]>.worksheet-fields {
+  padding:5px;
+  border:1px solid #c8d5c8;
+  background:#f0f5ef;
+}
+.worksheet-result-value {
+  font-size:.8rem;
+  line-height:1.35;
+  padding-top:17px;
+  font-variant-numeric:tabular-nums;
+}
+.worksheet-result-value+.worksheet-result-value {
+  margin-top:4px;
+  padding-top:4px;
+  border-top:1px dotted #cad5ca;
+}
+.worksheet-result-value small {
+  display:block;
+  margin-top:2px;
+  color:var(--muted);
+  font-size:.64rem;
+  font-weight:400;
+}
+.worksheet-allocation-note,.row-help {
+  margin:4px 0 0;
+  font-size:.68rem;
+  color:var(--muted);
+  line-height:1.35;
+}
+.worksheet-clear {
+  min-height:28px;
+  margin-top:4px;
+  padding:3px 6px;
+  font-size:.66rem;
+}
+.worksheet-more {
+  display:block;
+  width:100%;
+  min-height:32px;
+  border:0;
+  border-top:1px solid #cad5ca;
+  border-radius:0;
+  background:#f4f7f2;
+  color:var(--accent);
+  font-size:.73rem;
+  text-align:left;
+}
+.worksheet-total {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  gap:7px;
+  padding:8px;
+  border-top:2px solid var(--accent);
+  background:var(--active);
+  font-size:.76rem;
+  font-variant-numeric:tabular-nums;
+}
+.reference-pane {
+  padding:8px;
+}
+.reference-toolbar {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr)) minmax(180px,1.15fr) auto;
+  gap:7px;
+  align-items:end;
+}
+.reference-filter {
+  min-width:0;
+  font-size:.74rem;
+}
+.reference-filter select,.reference-filter input {
+  font-size:.8rem;
+}
+#reference-back {
+  font-size:.75rem;
+  white-space:nowrap;
+}
+.reference-heading {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:7px;
+  margin:8px 0 5px;
+}
+.reference-heading h3 {
+  margin:0;
+}
+.reference-heading button {
+  margin-left:auto;
+  min-height:32px;
+  padding:4px 7px;
+  font-size:.75rem;
+}
+.reference-note,.reference-count,.reference-empty {
+  margin:5px 0;
+  font-size:.75rem;
+  color:var(--muted);
+  line-height:1.4;
+}
+.reference-provenance {
+  display:block;
+  margin:4px 0 0;
+  font-size:.67rem;
+  color:var(--muted);
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+.reference-current {
+  display:inline-block;
+  margin-left:6px;
+  padding:2px 5px;
+  border:1px solid #7da987;
+  border-radius:3px;
+  color:var(--accent);
+  background:#eaf4e7;
+  font-size:.65rem;
+}
+.reference-table {
+  width:100%;
+  table-layout:fixed;
+  border-collapse:collapse;
+  font-size:.79rem;
+}
+.reference-table th,.reference-table td {
+  padding:7px 8px;
+  border:1px solid #cad5ca;
+  vertical-align:top;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+.reference-table thead th {
+  background:var(--active);
+  font-size:.73rem;
+}
+.reference-table th:first-child {width:30%}
+.reference-table th:nth-child(2) {width:32%}
+.reference-table th:nth-child(3) {width:38%}
+.reference-table tbody th {font-weight:600}
+.reference-table tbody tr:nth-child(even) {background:#f8faf8}
+.reference-table tbody tr.is-current {background:#edf5e8}
+.reference-unavailable td:nth-child(2) {color:var(--warning)}
+.reference-table p {margin:3px 0 0;font-size:.74rem;line-height:1.4}
+.reference-table ul {margin:0;padding-left:17px}
+.reference-table li+li {margin-top:5px}
+.reference-details {font-size:.8rem;line-height:1.45}
+.reference-details dl {margin:6px 0}
+.reference-details dt {font-weight:600;margin-top:5px}
+.reference-details dd {margin:2px 0 6px}
+@media(max-width:1100px) {
+  .workspace {grid-template-columns:minmax(0,1fr)}
+  .summary {position:static}
+  .summary-body {display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+  .summary-body .checks,.summary-body .coverage {grid-column:1/-1}
+  .compact-summary {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .compact-item {padding:5px 7px}
+  .compact-item span {font-size:.67rem}
+  .compact-item strong {font-size:.82rem}
+  .reference-toolbar {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px) {
+  .summary {order:2}
+  .section-jump {flex:1 1 100%;margin:0;padding:2px 4px}
+  .section-jump select {flex:1;width:auto}
+  .worksheet-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .compact-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+  .compact-item {display:flex;gap:4px;padding:4px 6px}
+  .compact-item span,.compact-item strong {display:inline-block}
+  .compact-item strong {margin:0}
+  .worksheet-section,.option-references,.construction,[data-field] {scroll-margin-top:90px}
+  .editable-worksheet,.editable-worksheet>tbody {display:block}
+  .editable-worksheet>thead {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .editable-worksheet>tbody>.worksheet-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+  .editable-worksheet>tbody>.worksheet-row>th,.editable-worksheet>tbody>.worksheet-row>td {display:block;min-width:0;border:0;padding:5px 7px}
+  .editable-worksheet .worksheet-component {grid-column:1/-1;display:flex!important;align-items:center;flex-wrap:wrap;gap:5px 8px;background:#edf2eb}
+  .worksheet-row-state {margin:0}
+  .worksheet-component .row-reference {margin-left:auto;padding:5px 0;min-height:32px}
+  .editable-worksheet .worksheet-specification {grid-column:1/-1}
+  .worksheet-result {background:#f1f5ee;text-align:left;font-size:.78rem}
+  .worksheet-result::before {content:attr(data-label);display:block;font-size:.64rem;color:var(--muted);margin-bottom:2px}
+  .worksheet-result-value {padding-top:0}
+  .worksheet-field input,.worksheet-field select,.worksheet-field .field-actions button {min-height:40px;font-size:.82rem}
+  .worksheet-field .field-actions button {min-width:36px}
+  .worksheet-field input[type=checkbox] {min-height:20px}
+  .worksheet-field label {font-size:.74rem}
+  .worksheet-row-details>summary,.worksheet-more {min-height:38px}
+  .worksheet-clear {min-height:34px}
+  .reference-table {font-size:.76rem}
+  .reference-table th,.reference-table td {padding:5px}
+}
+@media(max-width:440px) {
+  .worksheet-fields {grid-template-columns:1fr}
+  .summary-body {grid-template-columns:1fr}
+  .reference-toolbar {grid-template-columns:1fr}
+  .reference-table,.reference-table tbody {display:block}
+  .reference-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .reference-table tr {display:block;border:1px solid var(--line);margin-bottom:6px;padding:3px}
+  .reference-table th,.reference-table td {display:block;width:auto!important;border:0;padding:5px}
+  .reference-table td::before {content:attr(data-label);display:block;font-size:.66rem;font-weight:600;color:var(--muted);margin-bottom:3px}
+  .reference-heading button {margin-left:0}
+  .worksheet-field input,.worksheet-field select,.worksheet-field .field-actions button {min-height:44px}
+  .worksheet-field input[type=checkbox] {min-height:20px}
+}
 #print-output.structured-ready #print-statblock {
   display:none;
 }
