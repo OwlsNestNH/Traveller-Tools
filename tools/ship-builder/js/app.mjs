@@ -1,6 +1,6 @@
 import {createShipApi} from './api.mjs';
 import {buildWorksheet} from './worksheet-layout.mjs';
-import {renderEditableWorksheet} from './worksheet.mjs';
+import {renderEditableWorksheet,isEmptyAdvantage} from './worksheet.mjs';
 import {renderOptionReferences} from './reference-view.mjs';
 
 // Presentation only: construction choices and all accounting come through the API.
@@ -56,6 +56,7 @@ const keptRows = new Set();
 const openSections = new Set();
 const quirkChoices = new Map();
 const blockOpen = new Map();
+const revealedAdvantages = new Set();
 const projectionOpen = new Map();
 let initialEditors = true;
 const editorStages = () => worksheetModel?.stages.filter(stage => stage.rows.length) || [];
@@ -88,6 +89,13 @@ function setField(field, value) {
   return safely(() => api.setField(field, value));
 }
 
+function replaceDraft(action) {
+  const pending = [...revealedAdvantages];
+  revealedAdvantages.clear();
+  try { return action(); }
+  catch (error) { for (const field of pending) revealedAdvantages.add(field); throw error; }
+}
+
 function performAction(action, choice, revision = view.draftRevision) {
   if (!action || action.disabled) return Promise.resolve();
   return safely(() => api.applyAction({id:action.id,...(choice !== undefined ? {choice} : {}),expectedDraftRevision:revision}));
@@ -114,18 +122,21 @@ function setPage(page) {
 
 function openSection(id, focusField) {
   activeSection = id;
-  openSections.add(id);
-  if (focusField) {
+  const globalField = focusField === 'allowAdditionalAdvantages';
+  if (!globalField) openSections.add(id);
+  if (focusField && !globalField) {
     extraRows.add(id);
     const stage = editorStages().find(stage => stage.id === id);
     const row = stage?.rows.find(row => [...row.controls,...row.advancedControls].some(control => control.field === focusField));
     if (row) blockOpen.set(id + ':' + row.id, true);
+    const effect = row?.advancedControls.find(control => control.field === focusField);
+    if (/^Main![OPQ]\d+$/.test(focusField) && effect && isEmptyAdvantage(effect.value)) revealedAdvantages.add(focusField);
   }
   setPage('worksheet');
   renderLedger();
   const details = $('section-' + safeId(id));
   if (!details) return;
-  const target = (focusField && (
+  const target = (globalField && $('worksheet-design-options')?.querySelector('[data-field="' + focusField + '"]')) || (focusField && (
     details.querySelector('[data-field="' + CSS.escape(focusField) + '"]')
     || details.querySelector('[data-parent-field="' + CSS.escape(focusField) + '"]')
     || $('records-' + safeId(id) + '-' + safeId(focusField) + '-add')
@@ -196,7 +207,7 @@ function inputFor(control, value, id, change, busy) {
       input.append(option);
     }
     if (!choices.some(choice => String(choice.value) === String(value))) {
-      const retained = node('option', value == null ? 'Choose an option' : String(value) + ' · retained selection');
+      const retained = node('option', value == null ? control.placeholder || 'Choose an option' : String(value) + ' · retained selection');
       retained.value = value == null ? '' : String(value);
       input.append(retained);
     }
@@ -418,10 +429,10 @@ function quirksControl(control, stage) {
   return box;
 }
 
-function renderControl(control, stage, prefix = 'field-' + safeId(stage.id), direct = false) {
+function renderControl(control, stage, prefix = 'field-' + safeId(stage.id), direct = false, interaction = {}) {
   if (control.type === 'records') return recordsControl(control, stage);
   if (control.type === 'quirks') return quirksControl(control, stage);
-  return fieldControl(control, controlValue(control), prefix, value => setField(control.field, value), view.busy, direct);
+  return fieldControl(control, controlValue(control), prefix, interaction.change || (value => setField(control.field, value)), view.busy, direct);
 }
 
 function renderLedger() {
@@ -432,7 +443,7 @@ function renderLedger() {
   $('ledger-note').classList.toggle('warning', view.evaluation.status !== 'checked');
   target.replaceChildren(renderEditableWorksheet(worksheetModel, view, {
     renderControl, actionButton, openReference, fmt, mcr,
-    openSections, rowOpen:blockOpen, extraRows, keptRows,
+    openSections, rowOpen:blockOpen, extraRows, keptRows, revealedAdvantages, setField,
     showAllRows:$('show-all-rows').checked,
     updateExpandButton,
   }));
@@ -802,10 +813,14 @@ function render(next) {
   const focusId = focused?.id;
   const focusRowId = focused?.closest('[data-worksheet-row]')?.id;
   const focusSectionId = focused?.closest('.worksheet-section')?.id;
+  const focusTechnologyRow = focused?.closest('[data-technology-row]')?.dataset.technologyRow;
   const selection = focused?.tagName === 'INPUT' && ['text','search'].includes(focused.type) || focused?.tagName === 'TEXTAREA'
     ? [focused.selectionStart, focused.selectionEnd] : null;
   view = next;
   worksheetModel = buildWorksheet(view);
+  for (const stage of worksheetModel.stages) for (const row of stage.rows) for (const control of row.advancedControls) {
+    if (!isEmptyAdvantage(control.value)) revealedAdvantages.delete(control.field);
+  }
   if (initialEditors) {
     for (const id of ['hull','drives','power']) openSections.add(id);
     initialEditors = false;
@@ -826,7 +841,8 @@ function render(next) {
       replacement.focus({preventScroll:true});
       if (selection && typeof replacement.setSelectionRange === 'function') replacement.setSelectionRange(...selection);
     } else if (focusSectionId) {
-      const fallback = $(focusRowId)?.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')
+      const fallback = (focusTechnologyRow && $(focusRowId)?.querySelector('[data-add-advantage="' + focusTechnologyRow + '"]:not(:disabled)'))
+        || $(focusRowId)?.querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')
         || $(focusRowId)?.querySelector('button:not(:disabled)')
         || $(focusSectionId)?.querySelector('summary');
       fallback?.focus({preventScroll:true});
@@ -839,7 +855,7 @@ $('ship-notes').addEventListener('change', event => safely(() => api.setIdentity
 $('show-all-rows').addEventListener('change', renderLedger);
 $('show-unavailable').addEventListener('change', renderLedger);
 $('open-designs').addEventListener('click', event => { event.preventDefault(); setPage('worksheet'); $('design-files').scrollIntoView({block:'start'}); });
-$('new-design').addEventListener('click', () => { if (canReplace()) safely(() => api.newDesign(), 'New ship draft opened.'); });
+$('new-design').addEventListener('click', () => { if (canReplace()) safely(() => replaceDraft(() => api.newDesign()), 'New ship draft opened.'); });
 $('save-design').addEventListener('click', () => safely(() => api.saveDesign({asNew:false}), 'Design saved in this browser.'));
 $('save-copy').addEventListener('click', () => safely(() => api.saveDesign({asNew:true}), 'A separate copy was saved in this browser.'));
 $('refresh-saved').addEventListener('click', () => safely(() => api.refreshSaved(), 'Saved-design list refreshed.'));
@@ -848,8 +864,8 @@ $('example-design').addEventListener('change', () => {
   $('load-example').disabled = view.busy || !$('example-design').value;
   renderStockNote($('example-design').value);
 });
-$('load-design').addEventListener('click', () => { const id = $('saved-design').value; if (id && canReplace()) safely(() => api.loadDesign(id), 'Saved ship loaded.'); });
-$('load-example').addEventListener('click', () => { const id = $('example-design').value; if (id && canReplace()) safely(() => { const loaded = api.loadExample(id); setPage('worksheet'); return loaded; }, 'Design opened as an unsaved draft.'); });
+$('load-design').addEventListener('click', () => { const id = $('saved-design').value; if (id && canReplace()) safely(() => replaceDraft(() => api.loadDesign(id)), 'Saved ship loaded.'); });
+$('load-example').addEventListener('click', () => { const id = $('example-design').value; if (id && canReplace()) safely(() => { const loaded = replaceDraft(() => api.loadExample(id)); setPage('worksheet'); return loaded; }, 'Design opened as an unsaved draft.'); });
 $('expand-editors').addEventListener('click', () => {
   const stages = editorStages();
   const allOpen = stages.length > 0 && stages.every(stage => openSections.has(stage.id));
@@ -874,7 +890,7 @@ $('import-file').addEventListener('change', event => {
   safely(async () => {
     if (file.size > 1000000) throw new Error('That JSON file exceeds the 1 MB import limit.');
     const text = await file.text();
-    return api.importDesign(text, revision);
+    return replaceDraft(() => api.importDesign(text, revision));
   }, 'JSON opened as an unsaved draft.');
 });
 $('print-design').addEventListener('click', () => safely(() => {

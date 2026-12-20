@@ -56,9 +56,17 @@ const openStage = async stage => {
   await page.locator('#jump-section').selectOption(stage);
   await page.waitForFunction(id => document.getElementById('section-' + id)?.open === true, stage);
 };
-const field = (stage, name) => page.locator('#section-' + stage + ' [data-field="' + name + '"]');
-const fieldBox = (stage, name) => page.locator('#section-' + stage + ' .field').filter({has:page.locator('[data-field="' + name + '"]')});
+const fieldScope = (stage, name) => name === 'allowAdditionalAdvantages' ? '#worksheet-design-options' : '#section-' + stage;
+const field = (stage, name) => page.locator(fieldScope(stage,name) + ' [data-field="' + name + '"]');
+const fieldBox = (stage, name) => page.locator(fieldScope(stage,name) + ' .field').filter({has:page.locator('[data-field="' + name + '"]')});
+const technologyGroup = row => page.locator('[data-technology-row="' + row + '"]');
+const addAdvantage = row => page.locator('[data-add-advantage="' + row + '"]');
 const ensureField = async (stage, name) => {
+  if (name === 'allowAdditionalAdvantages') {
+    if (await page.locator('#view-worksheet').getAttribute('aria-pressed') !== 'true') await page.locator('#view-worksheet').click();
+    await field(stage,name).waitFor({state:'visible'});
+    return field(stage,name);
+  }
   await openStage(stage);
   const control = field(stage, name);
   const more = page.locator('#more-rows-' + stage);
@@ -139,7 +147,18 @@ try {
   equal('construction navigation has only the worksheet and option-reference views',await page.locator('#stage-nav > button').allTextContents(),['Worksheet','Options & references']);
   check('all source stages are available in the worksheet jump menu',await page.locator('#jump-section option').count()>=23);
   for(const stage of ['screens','ammunition','protection','subcraft','options','crew','cargo']) check(stage + ' worksheet group is offered',await page.locator('#jump-section option[value="'+stage+'"]').count()===1);
-  check('every displayed construction input belongs to a worksheet row',await page.locator('[data-field]').evaluateAll(inputs=>inputs.length>0&&inputs.every(input=>input.closest('#ledger tr[data-worksheet-row]'))));
+  check('every displayed construction input belongs to a worksheet row or the global design option',await page.locator('[data-field]').evaluateAll(inputs=>inputs.length>0&&inputs.every(input=>input.closest('#ledger tr[data-worksheet-row], #worksheet-design-options [data-worksheet-row]'))));
+  equal('additional-advantages checkbox is rendered exactly once',await page.locator('[data-field="allowAdditionalAdvantages"]').count(),1);
+  equal('the global advantage allowance is absent from the Hull table',await page.locator('#section-hull [data-field="allowAdditionalAdvantages"]').count(),0);
+  check('the global allowance is above the first worksheet section',await page.locator('#worksheet-design-options').evaluate(element=>!!(element.compareDocumentPosition(document.querySelector('#section-hull'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  const beforeGlobalAllowance=(await exportDesign()).design;
+  await page.locator('#section-hull > summary').click();
+  await field('hull','allowAdditionalAdvantages').check();await ready();
+  check('global additional advantages remain usable while Hull is collapsed',await field('hull','allowAdditionalAdvantages').isChecked()&&await page.locator('#section-hull').evaluate(section=>!section.open));
+  equal('global allowance still updates the existing design field',(await exportDesign()).design.allowAdditionalAdvantages,true);
+  await field('hull','allowAdditionalAdvantages').uncheck();await ready();
+  equal('restoring the global allowance preserves the original draft',(await exportDesign()).design,beforeGlobalAllowance);
+  await openStage('hull');
   equal('the hull worksheet places editable choices beside allocation results',await page.locator('#section-hull .worksheet-table thead th').allTextContents(),['Component','Configuration / quantity','Used dT','Power used','MCr']);
   equal('the hull row shows the engine cost beside its displacement input',await page.locator('#row-hull-hull-row-4 .worksheet-result').last().textContent(),'10');
   await layout('initial worksheet');
@@ -205,6 +224,88 @@ try {
   check('scope disclosure retains its source qualifications', await page.locator('#coverage-content .source').first().isVisible());
   await page.locator('#coverage>summary').click();
   equal('full internal life support uses 800 units and three crew', (await metrics('#life-support-metrics'))['Daily use'], '3 units/day');
+
+  // Advantage controls are progressively revealed UI, not extra stored fields.
+  // Returning from references must still reach both relocated and hidden inputs.
+  await page.locator('#row-hull-hull-field-allowAdditionalAdvantages-reference').click();
+  await page.locator('#reference-back').click();await ready();
+  equal('reference return focuses the relocated global allowance',await page.evaluate(()=>document.activeElement.id),'field-hull-allowAdditionalAdvantages');
+  await openStage('drives');
+  await page.locator('#row-drives-drives-nafal-r19-reference').click();
+  await page.locator('#reference-setting').selectOption('Main!O19');
+  await page.locator('#reference-back').click();await ready();
+  equal('reference return reveals and focuses an unused effect',await page.evaluate(()=>document.activeElement?.dataset.field),'Main!O19');
+  check('an unused effect can be inspected from references',await field('drives','Main!O19').isVisible());
+  await field('drives','Main!O19').selectOption('None');await ready();
+  equal('dismissing an unused reference selector preserves the draft',(await exportDesign()).design,beforeReferences);
+  equal('reference-only effect inspection preserves the clean status',await page.locator('#draft-status').textContent(),statusBeforeReferences);
+
+  await change('drives','Main!N19','Advanced');
+  equal('nonempty automatic advantages remain visible',await field('drives','Main!O19').inputValue(),'Energy Efficient');
+  await page.locator('#row-drives-drives-nafal-r19-reference').click();
+  await page.locator('#reference-setting').selectOption('Main!O19');
+  await page.locator('#reference-back').click();await ready();
+  equal('references retain a selected automatic effect',await field('drives','Main!O19').inputValue(),'Energy Efficient');
+  await change('drives','Main!N19','None');
+  equal('a former referenced automatic effect leaves no empty selector after the tier is cleared',await field('drives','Main!O19').count(),0);
+  await change('drives','Main!N19','Advanced');
+  // The engine supplies the default effect in the next automatic slot when an
+  // earlier one is cleared. Explicit None in all three leaves a clean test base.
+  for(const cell of ['O19','P19','Q19']) await change('drives','Main!'+cell,'None');
+  equal('empty and None effect selectors are hidden',await technologyGroup(19).locator('[data-field^="Main!O"], [data-field^="Main!P"], [data-field^="Main!Q"]').count(),0);
+  const advantageBase=(await exportDesign()).design;
+  const advantageStatus=await page.locator('#draft-status').textContent();
+  equal('the Advanced tier retains its normal construction price',await cost(),'MCr 35.93');
+  await addAdvantage(19).click();
+  equal('Add advantage reveals only the next empty source slot',await technologyGroup(19).locator('select[data-field]').evaluateAll(inputs=>inputs.map(input=>input.dataset.field)),['Main!N19','Main!O19']);
+  equal('a newly added selector has a UI-only placeholder',await field('drives','Main!O19').inputValue(),'');
+  equal('opening an advantage selector does not change exported data',(await exportDesign()).design,advantageBase);
+  equal('opening an advantage selector preserves the draft status',await page.locator('#draft-status').textContent(),advantageStatus);
+  await field('drives','Main!O19').focus();
+  await field('drives','Main!O19').selectOption('None');
+  await field('drives','Main!O19').waitFor({state:'detached'});
+  equal('None dismisses a pending selector without changing the design',(await exportDesign()).design,advantageBase);
+  await addAdvantage(19).click();
+  await field('drives','Main!O19').selectOption('Size Reduction');await ready();
+  equal('a selected advantage changes the ordinary engine allocation',(await metrics())['Cargo available'],'131.2 dT');
+  equal('the selected effect retains the already-priced technology tier',await cost(),'MCr 35.93');
+  await field('drives','Main!O19').focus();
+  await field('drives','Main!O19').selectOption('None');await ready();
+  check('None removes a selected effect selector',!(await field('drives','Main!O19').isVisible()));
+  equal('removing an effect returns focus to its Add advantage button',await page.evaluate(()=>document.activeElement?.dataset.addAdvantage),'19');
+  equal('removing the effect restores normal cargo',(await metrics())['Cargo available'],'131 dT');
+  equal('the add and remove round trip preserves all other design inputs',(await exportDesign()).design,advantageBase);
+
+  await addAdvantage(19).click();
+  await field('drives','Main!O19').selectOption('Size Reduction');await ready();
+  await fieldBox('drives','Main!O19').getByRole('button',{name:'Use automatic default',exact:true}).click();await ready();
+  equal('resetting a selected effect restores its visible automatic default',await field('drives','Main!O19').inputValue(),'Energy Efficient');
+  equal('effect reset keeps the API automatic mode',await fieldBox('drives','Main!O19').getAttribute('data-mode'),'automatic');
+  await change('drives','Main!O19','None');
+  await addAdvantage(19).click();
+  await importBytes(JSON.stringify(advantageBase),advantageBase.name);
+  await ensureField('drives','Main!N19');
+  equal('importing a draft clears pending empty selectors',await field('drives','Main!O19').count(),0);
+
+  // Two weapons share a turret worksheet row but own distinct effect slots.
+  const twinWeapons=structuredClone(advantageBase);
+  twinWeapons.name='CI independent weapon advantages';
+  Object.assign(twinWeapons.inputs,{'Main!F143':'Double Turret','Main!I143':1,'Main!F144':'Beam Laser','Main!I144':1,'Main!F145':'Pulse Laser','Main!I145':1});
+  for(const sourceRow of [144,145]) Object.assign(twinWeapons.inputs,{['Main!N'+sourceRow]:'Advanced',['Main!O'+sourceRow]:'None',['Main!P'+sourceRow]:'None',['Main!Q'+sourceRow]:'None'});
+  await importBytes(JSON.stringify(twinWeapons),twinWeapons.name);
+  await ensureField('weapons','Main!N144');
+  await addAdvantage(144).click();
+  check('adding a weapon effect targets that weapon within the shared turret row',await field('weapons','Main!O144').isVisible());
+  equal('adding an effect never opens the neighbouring weapon selector',await field('weapons','Main!O145').count(),0);
+  await field('weapons','Main!O144').selectOption('None');
+  equal('cancelling a weapon effect preserves both weapon configurations',(await exportDesign()).design,twinWeapons);
+  await importBytes(JSON.stringify(advantageBase),advantageBase.name);
+  await ensureField('drives','Main!N19');
+  await addAdvantage(19).click();
+  await page.locator('#new-design').click();await ready();
+  await ensureField('drives','Main!N19');
+  equal('opening a new draft clears pending empty selectors',await field('drives','Main!O19').count(),0);
+  equal('the focused advantage checks restore the original reference design',(await exportDesign()).design,beforeReferences);
 
   // An actual version 1 JSON import must migrate into editable source-backed
   // inputs, rather than abandoning existing browser saves when the GUI expands.
@@ -499,6 +600,29 @@ try {
   equal('Harrier advantages are editable inside the FTL worksheet row',await Promise.all(['O24','P24','Q24'].map(cell=>field('drives','Main!'+cell).inputValue())),['Early Jump','Size Reduction','Stealth Jump']);
   check('technology and advantages expand within the worksheet',await field('drives','Main!O24').evaluate(input=>!!input.closest('#ledger tr[data-worksheet-row] details.worksheet-row-details[open]')));
   equal('opening technology detail does not alter the published example',(await exportDesign()).design,harrier);
+  check('a fully populated component does not offer a fourth effect slot',!(await addAdvantage(24).isVisible()));
+  await field('drives','Main!P24').focus();
+  await field('drives','Main!P24').selectOption('None');await ready();
+  check('clearing the middle effect hides that source selector',!(await field('drives','Main!P24').isVisible()));
+  equal('clearing a middle effect never shifts the later source field',[await field('drives','Main!O24').inputValue(),await field('drives','Main!Q24').inputValue()],['Early Jump','Stealth Jump']);
+  const harrierWithGap=(await exportDesign()).design;
+  equal('a cleared Harrier effect preserves the other source inputs',['O24','P24','Q24'].map(cell=>harrierWithGap.inputs['Main!'+cell]),['Early Jump','None','Stealth Jump']);
+  for(const width of [1440,768,390,320]){
+    await page.setViewportSize({width,height:1000});
+    check('the component Add button remains reachable at '+width+'px',await addAdvantage(24).isVisible()&&await addAdvantage(24).isEnabled());
+    await layout('advantage controls '+width+'px');
+    await page.locator('#row-drives-drives-ftl-r24').screenshot({path:path.join(out,'ship-builder-advantages-'+width+'.png')});
+  }
+  await page.setViewportSize({width:1440,height:1000});
+  equal('responsive advantage inspection does not change the draft',(await exportDesign()).design,harrierWithGap);
+  await addAdvantage(24).click();
+  equal('Add advantage reuses the actual middle source slot',await field('drives','Main!P24').inputValue(),'');
+  await field('drives','Main!P24').selectOption('Size Reduction');await ready();
+  equal('re-adding the effect restores the complete Harrier draft',(await exportDesign()).design,harrier);
+  await change('drives','Main!N24','None');
+  equal('retained unavailable effects remain visible after changing the tier',await Promise.all(['O24','P24','Q24'].map(cell=>field('drives','Main!'+cell).inputValue())),['Early Jump','Size Reduction','Stealth Jump']);
+  await change('drives','Main!N24','High Technology');
+  equal('restoring the tier preserves every existing effect',(await exportDesign()).design,harrier);
   check('Harrier exposes review status',await page.locator('#design-status').evaluate(element=>element.classList.contains('review')));
   const harrierPrint=await page.locator('#print-sheet').textContent();
   check('Harrier print preserves all selected advantages and the referee warning',['Early Jump','Size Reduction','Stealth Jump','referee review'].every(text=>harrierPrint.includes(text)));

@@ -1379,6 +1379,25 @@ footer {
 .worksheet-row-details {
   margin-top:5px;
 }
+.worksheet-design-options {
+  padding:3px 7px;
+  border-bottom:1px solid var(--line);
+}
+.worksheet-global-option {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:2px 12px;
+}
+.worksheet-global-option .field {
+  margin:0;
+}
+.worksheet-global-option .source {
+  display:none;
+}
+.worksheet-global-option .row-reference {
+  margin-left:auto;
+}
 .worksheet-row-details>summary {
   min-height:28px;
   padding:5px 0;
@@ -1386,10 +1405,22 @@ footer {
   font-size:.7rem;
   cursor:pointer;
 }
-.worksheet-row-details[open]>.worksheet-fields {
+.worksheet-row-details[open]>.worksheet-technology-groups {
   padding:5px;
   border:1px solid #c8d5c8;
   background:#f0f5ef;
+}
+.worksheet-technology-group+.worksheet-technology-group {
+  margin-top:5px;
+  padding-top:5px;
+  border-top:1px solid #c8d5c8;
+}
+.worksheet-add-advantage {
+  align-self:end;
+  justify-self:start;
+  min-height:32px;
+  padding:4px 7px;
+  font-size:.7rem;
 }
 .worksheet-result-value {
   font-size:.8rem;
@@ -1576,6 +1607,7 @@ footer {
   .worksheet-field input[type=checkbox] {min-height:20px}
   .worksheet-field label {font-size:.74rem}
   .worksheet-row-details>summary,.worksheet-more {min-height:38px}
+  .worksheet-add-advantage {min-height:40px}
   .worksheet-clear {min-height:34px}
   .reference-table {font-size:.76rem}
   .reference-table th,.reference-table td {padding:5px}
@@ -1593,6 +1625,7 @@ footer {
   .reference-heading button {margin-left:0}
   .worksheet-field input,.worksheet-field select,.worksheet-field .field-actions button {min-height:44px}
   .worksheet-field input[type=checkbox] {min-height:20px}
+  .worksheet-add-advantage {min-height:44px}
 }
 #print-output.structured-ready #print-statblock {
   display:none;

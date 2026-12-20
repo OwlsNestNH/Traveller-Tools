@@ -16,6 +16,19 @@ const rowNames = new Map([
   [396,'Common areas'],[422,'Cargo allocation'],
 ]);
 const alwaysVisible = new Set([4,5,6,8,19,24,30,39,40,44,45,46,53,67,68,112,143,347,374,375,376,387,396]);
+export const isEmptyAdvantage = value => value == null || ['', 'None', '-'].includes(String(value).trim());
+const effectField = control => /^Main![OPQ]\d+$/.test(control.field);
+const editableEffect = control => !control.disabled && (!control.readOnly || (control.overrideAction && !control.overrideAction.disabled));
+
+function technologyGroups(controls) {
+  const groups = new Map();
+  for (const control of controls) {
+    const sourceRow = /\d+$/.exec(control.field)?.[0] || control.field;
+    if (!groups.has(sourceRow)) groups.set(sourceRow, []);
+    groups.get(sourceRow).push(control);
+  }
+  return [...groups].map(([sourceRow, controls]) => ({sourceRow, controls}));
+}
 
 export function worksheetRowName(row) {
   return rowNames.get(row.sourceRow) || row.label || 'Component';
@@ -99,15 +112,65 @@ function renderRow(stage, row, view, hooks, showResults = true) {
     details.open = hooks.rowOpen.get(key) === true;
     const heading = node('summary', 'Technology & advantages'); heading.id = details.id + '-heading';
     details.append(heading);
-    const controls = node('div', undefined, 'worksheet-fields');
+    const controls = node('div', undefined, 'worksheet-technology-groups');
     const populate = () => {
-      if (!controls.childElementCount) for (const control of advanced) controls.append(renderField(control));
+      controls.replaceChildren();
+      // Turret loadouts share a worksheet row, but each weapon has its own tier
+      // and O/P/Q effect slots. Never reveal or shift a different weapon's slot.
+      for (const group of technologyGroups(advanced)) {
+        const fields = node('div', undefined, 'worksheet-fields worksheet-technology-group');
+        fields.dataset.technologyRow = group.sourceRow;
+        const effects = group.controls.filter(effectField);
+        const pending = effects.some(control => isEmptyAdvantage(control.value) && hooks.revealedAdvantages.has(control.field));
+        const available = effects.find(control => isEmptyAdvantage(control.value) && !hooks.revealedAdvantages.has(control.field) && editableEffect(control)
+          && (control.options || []).some(option => !option.disabled && !isEmptyAdvantage(option.value)));
+        const add = node('button', 'Add advantage', 'worksheet-add-advantage');
+        add.type = 'button'; add.id = details.id + '-' + group.sourceRow + '-add';
+        add.dataset.addAdvantage = group.sourceRow;
+        add.hidden = effects.length > 0 && effects.every(control => !isEmptyAdvantage(control.value));
+        add.disabled = view.busy || pending || !available;
+        add.title = pending ? 'Choose an effect or None in the open selector.' : available ? 'Add an advantage or disadvantage.' : 'No additional effect is available at the selected technology level.';
+        for (const control of group.controls) {
+          if (!effectField(control)) { fields.append(renderField(control)); continue; }
+          const empty = isEmptyAdvantage(control.value);
+          if (empty && !hooks.revealedAdvantages.has(control.field)) continue;
+          // A UI-only placeholder lets selecting None dismiss a newly opened
+          // empty slot even when the underlying value was already None or '-'.
+          const descriptor = empty ? {...control,value:null,placeholder:'Choose an advantage'} : control;
+          const field = hooks.renderControl({...descriptor,label:worksheetControlLabel(row,control)}, stage, prefix, true, {
+            change: value => {
+              hooks.revealedAdvantages.delete(control.field);
+              if (empty && isEmptyAdvantage(value)) {
+                populate();
+                const current = controls.querySelector('[data-technology-row="' + group.sourceRow + '"]');
+                const target = current?.querySelector('[data-add-advantage]:not(:disabled):not([hidden])')
+                  || current?.querySelector('select:not(:disabled)');
+                target?.focus({preventScroll:true});
+              } else hooks.setField(control.field, value);
+            },
+          });
+          for (const button of field.querySelectorAll('[data-action-id]')) {
+            button.addEventListener('click', () => hooks.revealedAdvantages.delete(control.field), {capture:true});
+          }
+          fields.append(field);
+        }
+        if (effects.length) {
+          add.addEventListener('click', () => {
+            if (add.disabled || !available) return;
+            hooks.revealedAdvantages.add(available.field);
+            populate();
+            controls.querySelector('[data-field="' + available.field + '"]')?.focus({preventScroll:true});
+          });
+          fields.append(add);
+        }
+        controls.append(fields);
+      }
     };
     if (details.open) populate();
     details.addEventListener('toggle', () => {
       if (!details.isConnected) return;
       hooks.rowOpen.set(key, details.open);
-      if (details.open) populate();
+      if (details.open && !controls.childElementCount) populate();
     });
     details.append(controls); specification.append(details);
   }
@@ -169,7 +232,30 @@ function stageTable(stage, rows, view, hooks) {
 
 export function renderEditableWorksheet(model, view, hooks) {
   const wrapper = node('div', undefined, 'section-editors worksheet-groups'); wrapper.id = 'section-editors';
-  for (const stage of model.stages.filter(stage => stage.rows.length)) {
+  // Keep the global referee switch out of Hull's allocation table. Its original
+  // descriptor, field ID and reference row remain intact and appear only once.
+  const globals = model.stages.flatMap(stage => stage.rows
+    .filter(row => row.controls.length === 1 && row.controls[0].field === 'allowAdditionalAdvantages' && !row.advancedControls.length && !row.ledgerEntries.length)
+    .map(row => ({stage,row})));
+  if (globals.length) {
+    const options = node('div', undefined, 'worksheet-design-options'); options.id = 'worksheet-design-options';
+    for (const {stage,row} of globals) {
+      const option = node('div', undefined, 'worksheet-global-option');
+      option.id = 'row-' + safeId(stage.id) + '-' + safeId(row.id);
+      option.dataset.worksheetRow = row.id;
+      option.append(hooks.renderControl(row.controls[0], stage, controlPrefix(stage,row), true));
+      const reference = node('button', 'Options & source', 'row-reference'); reference.type = 'button';
+      reference.id = option.id + '-reference';
+      reference.setAttribute('aria-label', 'Options and source for ' + row.label);
+      reference.addEventListener('click', () => hooks.openReference(stage.id,row.id));
+      option.append(reference); options.append(option);
+    }
+    wrapper.append(options);
+  }
+  const globalRows = new Set(globals.map(item => item.row));
+  for (const original of model.stages.filter(stage => stage.rows.length)) {
+    const stage = {...original,rows:original.rows.filter(row => !globalRows.has(row))};
+    if (!stage.rows.length) continue;
     const details = node('details', undefined, 'worksheet-section');
     details.id = 'section-' + safeId(stage.id);
     details.dataset.section = stage.id;
