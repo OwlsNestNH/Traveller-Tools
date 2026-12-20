@@ -26,6 +26,10 @@
       <label for="ship-name">Design name<input id="ship-name" type="text" maxlength="120" autocomplete="off" placeholder="Name your ship"></label>
       <div class="identity-status"><span id="draft-status">Loading…</span><p id="source-note" class="help"></p></div>
     </section>
+    <section class="identity" aria-label="Load a stock ship or starting point">
+      <div class="load-row"><label for="example-design">Stock ship or starting point<select id="example-design" aria-describedby="example-note"><option value="">Choose a stock ship or starting point</option></select></label><button id="load-example" type="button" disabled>Load draft</button></div>
+      <p id="example-note" class="help">Loads an editable copy without overwriting saved ships.</p>
+    </section>
     <p id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     <nav id="stage-nav" class="stage-nav" aria-label="Worksheet and references"><a href="#construction">Worksheet</a></nav>
     <div id="compact-summary" class="compact-summary" aria-label="Current design totals"></div>
@@ -56,8 +60,7 @@
         <div class="file-actions"><button id="save-copy" type="button">Save a copy</button><button id="export-design" type="button">Export JSON</button><label for="import-file" class="file-label">Import JSON<input id="import-file" type="file" accept=".json,application/json" aria-describedby="import-note"></label></div>
         <p id="import-note" class="help">Import opens an unsaved draft. Export a JSON backup to move a design to another browser or keep a separate copy.</p>
         <div class="load-row"><label for="saved-design">Saved designs<select id="saved-design"><option value="">Choose a saved design</option></select></label><button id="load-design" type="button" disabled>Load design</button><button id="refresh-saved" type="button">Refresh list</button></div>
-        <div class="load-row"><label for="example-design">Example designs<select id="example-design"><option value="">Choose an example</option></select></label><button id="load-example" type="button" disabled>Load example</button></div>
-        <p id="example-note" class="help"></p><p id="storage-note" class="help"></p>
+        <p id="storage-note" class="help"></p>
       </div>
     </section>
     <footer><p class="source-credit">Based on Technetium’s MGT2 High Guard Worksheet v1.30.05.</p><p>Traveller Tools web adaptation · Alpha construction coverage is listed above. <a href="../../changes/ship-builder.html">Changelog</a> · <a href="../../index.html#copyright-notice">Copyright and usage notice</a></p></footer>

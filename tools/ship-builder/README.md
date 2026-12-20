@@ -65,7 +65,7 @@ The dropdown contains 23 distinct choices covering all Core spacecraft-quirk out
 
 An excess is a referee override, with its weighted points and source tier shown in the checks and final sheet. The selected tier retains its normal TL and price multiplier; the builder invents no fourth tier or unspecified surcharge. The Harrier’s Early Jump, Size Reduction and Stealth Jump use four points across three selections, which is the motivating example.
 
-Two published designs are available from the existing **Example designs** menu:
+The **Stock ship or starting point** menu at the top groups published designs by book, then sorts by displacement. A source note gives each printed page and design caveats. Load draft opens an independent, editable copy without overwriting saved designs. The initial verified stock set includes the 20-dton Core Launch (p. 220) and these two adapted designs:
 
 | Example | Construction | Cargo | Complement and full LSS | Qualification |
 | --- | --- | ---: | --- | --- |
@@ -103,11 +103,11 @@ GitHub Actions installs pinned Playwright in a temporary directory and exercises
 
 ## Follow-on work
 
-The full published-design selector is **deferred until the working builder is approved**. The requested compact top selector will group ships below 2,000 tons by book and tonnage, with search. A ship opens a new editable draft; a module requires compatible insertion into the current design. Templates should retain published component advantages, disadvantages and explicitly listed quirks, with book/edition/page provenance and visible reconciliation notes.
+The stock picker ships first with a verified sample. Catalogue expansion, search, and compatible insertion of modules into existing designs are separate follow-ups. Templates should retain published component advantages, disadvantages and explicitly listed quirks, with book/edition/page provenance and visible reconciliation notes.
 
 The agreed initial book list is **Core Rulebook, Adventure Class Ships, Traders and Gunboats, and the new Aliens of Charted Space book**; its exact edition must be verified before that catalogue is prepared. Start with a small verified sample before scaling the list.
 
-The two named examples and extra-advantages checkbox described above are approved current additions. They do not activate the deferred full book catalogue. The corrected Ruguelka’s 63-ton cargo allocation was expressly accepted; its published reference and current-rule changes remain documented.
+The picker is active with the initial verified set. Full source-book coverage is not yet complete; do not present unverified builds as loadable stock designs. The corrected Ruguelka’s 63-ton cargo allocation was expressly accepted; its published reference and current-rule changes remain documented.
 
 Ship deckplan work and the independent ship-design source copy remain separate from this engine and interface.
 

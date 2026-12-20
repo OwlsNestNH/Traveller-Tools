@@ -749,14 +749,48 @@ function renderPrintSheet() {
   $('print-output').classList.add('structured-ready');
 }
 
+function renderStockShips(select, items) {
+  const selected = select.value;
+  const groups = new Map();
+  const stock = items.filter(item => item.book && Number.isFinite(item.tons) && item.tons < 2000)
+    .sort((a, b) => a.book.localeCompare(b.book) || a.tons - b.tons || a.name.localeCompare(b.name));
+  for (const item of stock) {
+    if (!groups.has(item.book)) groups.set(item.book, []);
+    groups.get(item.book).push(item);
+  }
+  const starters = items.filter(item => !item.book);
+  if (starters.length) groups.set('Generic starting points', starters);
+  const empty = node('option', 'Choose a stock ship or starting point');
+  empty.value = '';
+  const menu = [empty];
+  for (const [book, entries] of groups) {
+    const group = node('optgroup'); group.label = book;
+    for (const item of entries) {
+      const option = node('option', item.book ? item.tons.toLocaleString('en-US') + ' dtons: ' + item.name : item.name);
+      option.value = item.id; group.append(option);
+    }
+    menu.push(group);
+  }
+  select.replaceChildren(...menu);
+  select.value = selected;
+  if (select.selectedIndex < 0) select.value = '';
+}
+
+function renderStockNote(id) {
+  const item = (view.catalogue.examples || []).find(entry => entry.id === id);
+  $('example-note').textContent = item
+    ? [item.book && (item.book + (item.page.includes('–') ? ', pp. ' : ', p. ') + item.page), item.description].filter(Boolean).join(' | ')
+    : 'Loads an editable copy without overwriting saved ships.';
+}
+
 function renderFiles() {
   const saved = $('saved-design'), examples = $('example-design');
   populateSelect(saved, view.savedDesigns || [], 'Choose a saved design', saved.value, item => item.name || 'Untitled ship');
-  populateSelect(examples, view.catalogue.examples || [], 'Choose an example', examples.value, item => item.name);
+  renderStockShips(examples, view.catalogue.examples || []);
   $('load-design').disabled = view.busy || !saved.value;
   $('load-example').disabled = view.busy || !examples.value;
   saved.disabled = view.busy; examples.disabled = view.busy;
-  $('example-note').textContent = (view.catalogue.examples || []).find(item => item.id === examples.value)?.description || '';
+  renderStockNote(examples.value);
   $('storage-note').textContent = view.storageStatus?.message || 'Saved designs stay in this browser. Export a JSON backup to keep a separate copy.';
   $('storage-note').classList.toggle('negative', view.storageStatus?.level === 'error');
   for (const id of ['save-design','save-copy']) $(id).disabled = view.busy || view.storageStatus?.canSave === false;
@@ -812,10 +846,10 @@ $('refresh-saved').addEventListener('click', () => safely(() => api.refreshSaved
 $('saved-design').addEventListener('change', () => { $('load-design').disabled = view.busy || !$('saved-design').value; });
 $('example-design').addEventListener('change', () => {
   $('load-example').disabled = view.busy || !$('example-design').value;
-  $('example-note').textContent = (view.catalogue.examples || []).find(item => item.id === $('example-design').value)?.description || '';
+  renderStockNote($('example-design').value);
 });
 $('load-design').addEventListener('click', () => { const id = $('saved-design').value; if (id && canReplace()) safely(() => api.loadDesign(id), 'Saved ship loaded.'); });
-$('load-example').addEventListener('click', () => { const id = $('example-design').value; if (id && canReplace()) safely(() => api.loadExample(id), 'Example opened as an unsaved draft.'); });
+$('load-example').addEventListener('click', () => { const id = $('example-design').value; if (id && canReplace()) safely(() => { const loaded = api.loadExample(id); setPage('worksheet'); return loaded; }, 'Design opened as an unsaved draft.'); });
 $('expand-editors').addEventListener('click', () => {
   const stages = editorStages();
   const allOpen = stages.length > 0 && stages.every(stage => openSections.has(stage.id));
