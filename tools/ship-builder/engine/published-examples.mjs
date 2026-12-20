@@ -203,5 +203,84 @@ const examples=[
   }
 ];
 
+// First stock-ship tranche. Use component selections, not fixed calculated totals.
+// Core tables sometimes differ from the current High Guard construction rules.
+const hg='High Guard Update 2022', core='Core Rulebook Update 2022';
+const stock = ({id,name,book=hg,page,tl=12,tons,thrust,jump,power,weeks=4,rooms,low=0,common=0,crew,extras={},notes,description,additionalDuties=[]})=>{
+  const inputs={
+    'Main!D4':tl,'Main!G4':tons,'Main!G5':'Streamlined',
+    'Main!G19':'Thrust '+thrust,'Main!G24':'Jump '+jump,
+    'Main!E30':'Fusion (TL 12)','Main!H30':power,
+    'Main!G39':'J-'+jump,'Main!G40':weeks+' Weeks',
+    'Main!F53':'Bridge','Main!F67':'Computer/5',
+    'Main!E112':'Civilian Grade','Main!F74':'Jump Control/'+jump,
+    'Main!F46':'Fuel Processors','Main!H46':jump*20,
+    'Main!H376':rooms,'Main!H387':low,'Main!H396':common,
+    'Main!G427':'Standardised'
+  };
+  // Actual listed complement, not the automatically suggested staffing.
+  for(let row=347;row<=361;row++){
+    inputs['Main!B'+row]=crew[row]||0;
+    if(crew[row]) inputs['Main!F'+row]='Staterooms';
+  }
+  for(const [cell,value] of Object.entries(extras)) inputs['Main!'+cell]=value;
+  return {id,name,book,page,description,design:{schemaVersion:2,name,autoPower:false,
+    notes:book+', p. '+page+'. '+notes+' Full LSS is a builder default; the published ship does not specify stores. Crew berthing is illustrative; passenger rooms and low berths start unoccupied.',
+    inputs,additionalDuties}};
+};
+const basicCrew={348:1,349:1,351:1};
+const tradeCrew={...basicCrew,357:1};
+const medicalCrew={...tradeCrew,359:1};
+const armour={F8:'Crystaliron',I8:2};
+const crane={E413:'Cargo Crane',I413:1,H413:80};
+const scoutFit={F8:'Crystaliron',I8:4,I68:true,E112:'Military Grade',F143:'Double Turret',I143:1};
+const airRaft={D228:'Air/Raft',I228:1,D229:'Docking Space',I229:1};
+const scoutWorkshop={D297:'Probe Drone',I297:10,D327:'Workshop',I327:1};
+const stockShips=[
+  stock({id:'sulieman-hg2022',name:'Sulieman Scout/Courier',page:'160',tons:100,thrust:2,jump:2,power:60,weeks:12,rooms:4,crew:basicCrew,
+    extras:{...scoutFit,...airRaft,...scoutWorkshop,H46:40},
+    description:'M2/J2 scout; also Core Rulebook Update 2022 p. 190.',
+    notes:'Also Core Rulebook Update 2022 p. 190. Same selected components; current streamlined armour occupies 6 dtons instead of Core’s 5. Published Core/HG cargo is 12/11 dtons. Preserve the 60-power plant and show any operating shortfall.'}),
+  stock({id:'seeker-hg2022',name:'Seeker Mining Ship — High Guard',page:'162',tons:100,thrust:2,jump:2,power:60,rooms:2,crew:basicCrew,
+    extras:{...scoutFit,D228:'Prospector Buggy',I228:1,D229:'Docking Space',I229:1,H46:20,F351:'Staterooms, Double Occupancy',F349:'Staterooms, Double Occupancy'},
+    description:'M2/J2 seeker with prospecting buggy.',
+    notes:'Published cargo 30 dtons; buggy variant instead of Core mining drones. Three listed crew share two rooms as required. Retains the source plant.'}),
+  stock({id:'seeker-core2022',name:'Seeker Mining Ship — Core',book:core,page:'192',tons:100,thrust:2,jump:2,power:60,rooms:2,crew:basicCrew,
+    extras:{...scoutFit,D296:'Mining Drone',I296:5,H46:20,F351:'Staterooms, Double Occupancy',F349:'Staterooms, Double Occupancy'},
+    description:'M2/J2 seeker with five mining drones.',
+    notes:'Core prints 5 dtons of armour and 26 cargo; current streamlined armour requires 6. Three listed crew share two rooms. Retains the source plant.'}),
+  stock({id:'serpent-hg2022',name:'Serpent Scout',page:'165',tl:14,tons:100,thrust:2,jump:2,power:60,weeks:8,rooms:4,common:1,crew:basicCrew,
+    extras:{...scoutFit,F8:'Bonded Superdense',...airRaft,...scoutWorkshop,D297:'Advanced Probe Drone',D268:'Aerofins',E119:'Life Scanner Analysis Suite',I119:1,H46:40},
+    description:'TL14 M2/J2 scout with aerofins and advanced probe drones.',
+    notes:'Published cargo 7.16 dtons; retains the 60-power source plant and the published high-tech equipment.'}),
+  stock({id:'marava-hg2022',name:'Empress Marava Far Trader',page:'167',tons:200,thrust:1,jump:2,power:90,rooms:10,low:4,common:10,crew:{348:1,351:1,354:2,357:1},
+    extras:{I68:true,...airRaft,F143:'Double Turret',I143:2,F144:'Beam Laser',I144:2,E412:'Cargo Airlock',H412:3,I412:2,E416:'Loading Belt (Basic)',I416:1,F354:'Staterooms'},
+    additionalDuties:[{crewRow:348,role:'astrogator'}],
+    description:'M1/J2, armed far trader; 57 dtons published cargo.',
+    notes:'Pilot/astrogator is one person; two gunners and a steward. Two 3-ton cargo airlocks and the basic loading belt are selected. Published raw cost MCr60.148; current engine determines costs and power.'}),
+  stock({id:'hero-hg2022',name:'Hero Far Trader — High Guard',page:'169',tons:200,thrust:1,jump:2,power:75,rooms:10,common:10,crew:tradeCrew,
+    extras:{...armour,...crane,I68:true},
+    description:'M1/J2; published 75 power, 65 dtons cargo.',
+    notes:'The source specifies jump dimming. Full basic-system jump operation is retained as the default and any shortfall remains visible; select reduced systems only when appropriate.'}),
+  stock({id:'far-trader-core2022',name:'Type A2 Far Trader — Core',book:core,page:'196',tons:200,thrust:1,jump:2,power:90,rooms:10,low:6,common:9,crew:medicalCrew,
+    extras:{...armour,...crane,I68:true},
+    description:'M1/J2; Core has 90 power and six low berths.',
+    notes:'Core prints 5 dtons armour and 63 cargo; current streamlined armour requires 6. Core purchase price MCr53.3205; current engine calculates its own total.'}),
+  stock({id:'beowulf-hg2022',name:'Beowulf Free Trader — High Guard',page:'171',tons:200,thrust:1,jump:1,power:75,rooms:10,low:20,common:10,crew:tradeCrew,
+    extras:{...armour,...crane},
+    description:'M1/J1, 20 low berths; published 80 dtons cargo.',
+    notes:'Published cargo 80 dtons; the listed components sum to 119 occupied dtons, leaving 81. Cargo remains automatic. Source steward included; optional medic not added.'}),
+  stock({id:'free-trader-core2022',name:'Type A Free Trader — Core',book:core,page:'194',tons:200,thrust:1,jump:1,power:75,rooms:10,low:20,common:11,crew:medicalCrew,
+    extras:{...armour,...crane},
+    description:'M1/J1, Core 11 dtons common areas and five crew.',
+    notes:'Core prints 5 dtons armour and 81 cargo; current streamlined armour requires 6. Core purchase price MCr46.332; engine calculates current costs.'}),
+  stock({id:'subsidised-merchant-hg2022',name:'Type R Subsidised Merchant',page:'189',tons:400,thrust:1,jump:1,power:135,rooms:19,low:9,common:5.5,crew:medicalCrew,
+    extras:{D228:'Launch',I228:1,D229:'Docking Space',I229:1},
+    additionalDuties:[{crewRow:348,role:'subcraft'}],
+    description:'M1/J1, 201 dtons published cargo; also Core Rulebook Update 2022 p. 210.',
+    notes:'Also Core Rulebook Update 2022 p. 210. Same component configuration; Core lists discounted launch price MCr2.367 while High Guard lists raw MCr2.63. Current catalogue uses raw craft price. Pilot also operates launch; no extra crew counted.'})
+];
+examples.push(...stockShips);
+
 export function getPublishedExampleEntries(){return examples.map(({id,name,description,book,page,design})=>({id,name,description,book,page,tons:design.inputs['Main!G4']}));}
 export function getPublishedExample(id){const found=examples.find(example=>example.id===id);return found?structuredClone(found.design):undefined;}
