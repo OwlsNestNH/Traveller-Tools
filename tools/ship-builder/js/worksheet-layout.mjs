@@ -16,6 +16,27 @@ const controlStatus = controls => {
 };
 const controlLabel = controls => [...new Set(controls.map(control => control.label || control.field).filter(Boolean))].join(' / ');
 
+// The source repeats a component name across several columns. Distinguish the
+// actual choices in the interface without altering its control descriptors.
+export function worksheetControlLabel(row, control) {
+  const cell = mainCell(control.field);
+  if (!cell) return control.label;
+  const labels = {
+    'weapons-spinal':{D:'Spinal weapon',I:'Quantity'},
+    'weapons-bays':{D:'Bay size',F:'Weapon',I:'Quantity'},
+    'weapons-barbettes':{D:'Mount configuration',F:'Weapon',I:'Quantity'},
+    'weapons-ground':{D:'Mount configuration',F:'Weapon',I:'Quantity'},
+    'weapons-turrets':{D:'Mount configuration',F:'Turret type',I:'Quantity'},
+  };
+  if (row.familyId === 'weapons-turrets' && cell.row > row.sourceRow) {
+    const weapon = 'Weapon ' + (cell.row - row.sourceRow);
+    if (cell.column === 'F') return weapon;
+    if (cell.column === 'I') return weapon + ' quantity';
+    return weapon + ': ' + control.label;
+  }
+  return labels[row.familyId]?.[cell.column] || control.label;
+}
+
 function splitControls(controls) {
   const ordinary = [], advanced = [];
   for (const control of controls) {

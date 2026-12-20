@@ -1,4 +1,5 @@
 import {getControlReference, getOptionReference} from './option-references.mjs';
+import {worksheetControlLabel} from './worksheet-layout.mjs';
 
 // Read-only presentation. These filters change reference-browser state only;
 // construction choices and availability remain the worksheet/API's concern.
@@ -175,7 +176,7 @@ export function renderOptionReferences(model, view, state = {}, hooks = {}) {
   toolbar.append(filterSelect('reference-component', 'Component', rows.map(item => ({value:item.id, label:item.label || item.id})), state.rowId, value => {
     state.rowId = value; state.field = ''; state.query = ''; changed();
   }, 'No components'));
-  toolbar.append(filterSelect('reference-setting', 'Setting', controls.map(item => ({value:item.field, label:item.label || item.field})), state.field, value => {
+  toolbar.append(filterSelect('reference-setting', 'Setting', controls.map(item => ({value:item.field, label:worksheetControlLabel(row,item) || item.field})), state.field, value => {
     state.field = value; state.query = ''; changed();
   }, row ? 'Construction result' : 'No settings'));
 
@@ -198,7 +199,7 @@ export function renderOptionReferences(model, view, state = {}, hooks = {}) {
     pane.append(node('p', 'No worksheet components are available.', 'reference-empty'));
     return pane;
   }
-  pane.append(node('h2', control?.label || row.label || stage.name, 'reference-heading'));
+  pane.append(node('h2', (control && worksheetControlLabel(row,control)) || row.label || stage.name, 'reference-heading'));
   if (!control) {
     search.disabled = true;
     pane.append(node('p', 'This worksheet allocation has no separate setting.', 'reference-note'));
@@ -219,7 +220,7 @@ export function renderOptionReferences(model, view, state = {}, hooks = {}) {
   const count = node('p', undefined, 'reference-count');
   count.setAttribute('role', 'status');
   const table = node('table', undefined, 'reference-table');
-  table.setAttribute('aria-label', `${control.label || control.field} options`);
+  table.setAttribute('aria-label', `${worksheetControlLabel(row,control) || control.field} options`);
   const head = node('thead'), header = node('tr'), body = node('tbody');
   for (const title of ['Choice', 'Availability', 'Book / page']) {
     const cell = node('th', title); cell.scope = 'col'; header.append(cell);

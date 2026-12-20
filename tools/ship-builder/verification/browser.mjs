@@ -302,9 +302,14 @@ try {
   equal('removing a record restores price', await cost(), 'MCr 35.53');
   await change('weapons','Main!F143','Single Turret');
   await change('weapons','Main!I143',1);
+  const turretRow = page.locator('#row-weapons-weapons-turrets-r143');
+  equal('turret configuration and type have distinct accessible labels',
+    [await turretRow.getByRole('combobox',{name:'Mount configuration',exact:true}).inputValue(),await turretRow.getByRole('combobox',{name:'Turret type',exact:true}).inputValue()],['Standard','Single Turret']);
   equal('an inline mount quantity contributes its construction cost',await cost(),'MCr 35.78');
   await change('weapons','Main!F144','Pulse Laser');
   await change('weapons','Main!I144',1);
+  equal('each weapon has an identifiable choice and quantity in the same row',
+    [await turretRow.getByRole('combobox',{name:'Weapon 1',exact:true}).inputValue(),await turretRow.getByRole('spinbutton',{name:'Weapon 1 quantity',exact:true}).inputValue()],['Pulse Laser','1']);
   equal('a weapon dropdown updates the source loadout', (await exportDesign()).design.inputs['Main!F144'], 'Pulse Laser');
   equal('an inline weapon quantity adds its cost to the selected mount',await cost(),'MCr 36.98');
   await removeBlock('weapons','weapons-turrets-r143');

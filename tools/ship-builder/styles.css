@@ -109,10 +109,12 @@ button,.tag,.metric-value,.worksheet-table,.compact-summary {
   left:12px;
   padding:10px;
   background:#fff;
-  z-index:20
+  z-index:20;
+  clip-path:inset(50%)
 }
 .skip-link:focus {
-  top:10px
+  top:10px;
+  clip-path:none
 }
 .worksheet-header {
   display:flex;
@@ -1300,6 +1302,17 @@ footer {
 .worksheet-fields>.records-control {
   grid-column:1/-1;
   min-width:0;
+}
+.worksheet-loadout {
+  display:grid;
+  grid-column:1/-1;
+  grid-template-columns:minmax(0,2fr) minmax(90px,1fr);
+  align-items:start;
+  gap:5px 7px;
+  min-width:0;
+}
+.summary-body .life-support {
+  align-self:start;
 }
 .worksheet-field label {
   gap:3px;

@@ -1,3 +1,5 @@
+import {worksheetControlLabel} from './worksheet-layout.mjs';
+
 // The worksheet is the editor. Every value and result is supplied by the API.
 const node = (tag, text, className) => {
   const element = document.createElement(tag);
@@ -75,8 +77,18 @@ function renderRow(stage, row, view, hooks) {
   const specification = node('td', undefined, 'worksheet-specification'); specification.dataset.label = 'Configuration / quantity';
   const fields = node('div', undefined, 'worksheet-fields');
   const prefix = controlPrefix(stage, row);
+  const loadouts = new Map();
+  const renderField = control => hooks.renderControl({...control,label:worksheetControlLabel(row,control)}, stage, prefix, true);
   for (const control of row.controls) {
-    if (!control.hidden) fields.append(hooks.renderControl(control, stage, prefix, true));
+    if (control.hidden) continue;
+    const cellRow = Number(/\d+$/.exec(control.field)?.[0]);
+    if (row.familyId === 'weapons-turrets' && cellRow > row.sourceRow) {
+      if (!loadouts.has(cellRow)) {
+        const group = node('div', undefined, 'worksheet-loadout');
+        loadouts.set(cellRow,group); fields.append(group);
+      }
+      loadouts.get(cellRow).append(renderField(control));
+    } else fields.append(renderField(control));
   }
   specification.append(fields);
   const advanced = row.advancedControls.filter(control => !control.hidden);
@@ -89,7 +101,7 @@ function renderRow(stage, row, view, hooks) {
     details.append(heading);
     const controls = node('div', undefined, 'worksheet-fields');
     const populate = () => {
-      if (!controls.childElementCount) for (const control of advanced) controls.append(hooks.renderControl(control, stage, prefix, true));
+      if (!controls.childElementCount) for (const control of advanced) controls.append(renderField(control));
     };
     if (details.open) populate();
     details.addEventListener('toggle', () => {
