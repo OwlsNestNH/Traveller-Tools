@@ -223,7 +223,7 @@ button,.tag,.metric-value,.worksheet-table,.compact-summary {
 .stage-nav button:hover,.stage-nav a:hover {
   background:#34583c
 }
-.stage-nav .active {
+.stage-nav button.active,.stage-nav a.active {
   background:#fff;
   color:#183621
 }
