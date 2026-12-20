@@ -219,13 +219,51 @@ try {
   await openStage('weapons');
   equal('an unused legacy turret is an empty worksheet row',await page.locator('[data-block-id="weapons-turrets-r143"]').getAttribute('data-fitted'),'false');
   equal('legacy turret and loadout quantities remain zero',[await field('weapons','Main!I143').inputValue(),await field('weapons','Main!I144').inputValue()],['0','0']);
-  equal('stock picker groups the source and displays tonnage', await page.locator('#example-design optgroup[label="Core Rulebook Update 2022"] option').textContent(), '20 dtons: Launch');
+  equal('stock picker groups the source and displays tonnage', await page.locator('#example-design optgroup[label="Core Rulebook Update 2022"] option[value="launch-core2022"]').textContent(), '20 dtons: Launch');
   await page.locator('#view-references').click();
   await page.locator('#example-design').selectOption('launch-core2022');
   equal('stock picker shows the launch source page', (await page.locator('#example-note').textContent()).includes('p. 220'), true);
   await page.locator('#load-example').click(); await ready();
   equal('stock load returns to the editable worksheet', await page.locator('#view-worksheet').getAttribute('aria-pressed'), 'true');
   equal('stock Launch loads audited hull and cargo', [(await metrics())['Hull displacement'], (await metrics())['Cargo available'], await cost()], ['20 dT','14.8 dT','MCr 2.367']);
+  for (const [id,tons,name] of [
+    ['sulieman-hg2022',100,'Sulieman Scout/Courier'],
+    ['seeker-hg2022',100,'Seeker Mining Ship — High Guard'],
+    ['seeker-core2022',100,'Seeker Mining Ship — Core'],
+    ['serpent-hg2022',100,'Serpent Scout'],
+    ['marava-hg2022',200,'Empress Marava Far Trader'],
+    ['hero-hg2022',200,'Hero Far Trader — High Guard'],
+    ['far-trader-core2022',200,'Type A2 Far Trader — Core'],
+    ['beowulf-hg2022',200,'Beowulf Free Trader — High Guard'],
+    ['free-trader-core2022',200,'Type A Free Trader — Core'],
+    ['subsidised-merchant-hg2022',400,'Type R Subsidised Merchant'],
+    ["express-boat-hg2022",100,"Express Boat"],
+    ["safari-hg2022",200,"Animal Safari Ship"],
+    ["sdb-200-hg2022",200,"System Defence Boat — High Guard"],
+    ["sdb-200-core2022",200,"System Defence Boat — Core"],
+    ["jump-shuttle-hg2022",200,"Jump Shuttle"],
+    ["yacht-hg2022",200,"Type Y Yacht — High Guard"],
+    ["yacht-core2022",200,"Type Y Yacht — Core"],
+    ["gazelle-hg2022",400,"Gazelle Close Escort — High Guard"],
+    ["gazelle-core2022",400,"Gazelle Close Escort — Core"],
+    ["fleet-courier-hg2022",400,"Fleet Courier"],
+    ["laboratory-hg2022",360,"Type L Laboratory Ship — High Guard"],
+    ["laboratory-core2022",400,"Type L Laboratory Ship — Core"],
+    ["patrol-corvette-hg2022",400,"Type T Patrol Corvette — High Guard"],
+    ["patrol-corvette-core2022",400,"Type T Patrol Corvette — Core"],
+    ["donosev-hg2022",400,"Donosev Survey Scout — High Guard"],
+    ["donosev-core2022",400,"Donosev Survey Scout — Core"],
+    ["dragon-hg2022",400,"Dragon System Defence Boat"],
+    ["nishemani-hg2022",400,"Nishemani Corsair"]
+  ]) {
+    await page.locator('#example-design').selectOption(id);
+    equal(id+' displays tonnage and name',await page.locator('#example-design option[value="'+id+'"]').textContent(),tons+' dtons: '+name);
+    check(id+' displays book and page',/2022, pp?\. \d+/.test(await page.locator('#example-note').textContent()));
+    await page.locator('#load-example').click();
+    await page.waitForFunction(expected=>document.querySelector('#ship-name')?.value===expected,name);await ready();
+    equal(id+' loads its editable hull',(await metrics())['Hull displacement'],tons+' dT');
+    equal(id+' exports a populated independent draft',(await exportDesign()).design.name,name);
+  }
   await page.locator('#example-design').selectOption('small-craft-25');
   await page.locator('#load-example').click();await ready();
   equal('small-craft example is available below 100 tons',(await metrics())['Hull displacement'],'25 dT');
