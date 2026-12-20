@@ -28,12 +28,12 @@ try {
    const rect=n=>{const b=n.getBoundingClientRect(); return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,height:b.height};};
    return {card:rect(card),visits:rect(card.querySelector('.tool-visits, .tool-access')),buttons:[...card.querySelectorAll('a')].map(a=>({...rect(a),text:a.textContent,clipped:a.scrollWidth>a.clientWidth||a.scrollHeight>a.clientHeight}))};
   }));
-  assert.equal(rows.length,9);
+  assert.equal(rows.length,10);
   const primary=await page.locator('.primary-launch').evaluateAll(links=>links.map(a=>{
    const style=getComputedStyle(a), bounds=a.getBoundingClientRect();
    return {width:bounds.width,height:bounds.height,color:style.color,background:style.backgroundColor,text:a.textContent.trim()};
   }));
-  assert.equal(primary.length,3);
+  assert.equal(primary.length,4);
   for(const a of primary) {
    assert.equal(a.text,'Launch Tool');
    assert.equal(a.color,primary[0].color);
@@ -45,7 +45,7 @@ try {
    const style=getComputedStyle(a), bounds=a.getBoundingClientRect();
    return {width:bounds.width,height:bounds.height,fill:style.backgroundColor,color:style.color,corner:style.borderRadius,weight:style.fontWeight};
   }));
-  assert.equal(actions.length,19);
+  assert.equal(actions.length,21);
   for(const action of actions) {
    assert.equal(action.fill,actions[0].fill,width+': tool card button fill');
    assert.equal(action.color,actions[0].color,width+': tool card button text');
@@ -85,6 +85,12 @@ try {
   ['Alternate Worksheet','tools/robot-builder/worksheet.html'],
   ['Robot Builder Changelog','changes/robot.html']
  ]);
+ const ship=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Ship Builder',exact:true})});
+ assert.deepEqual(await ship.locator('a').evaluateAll(links=>links.map(a=>[a.textContent.trim(),a.getAttribute('href')])),[
+  ['Launch Tool','tools/ship-builder/'],
+  ['Ship Builder Changelog','changes/ship-builder.html']
+ ]);
+ assert.match(await ship.innerText(),/100–2,000 dTons/);
  const sheet=page.locator('.tool-card').filter({has:page.getByRole('heading',{name:'Traveller Character Sheet',exact:true})});
  assert.match(await sheet.innerText(),/No sign-in required/);
  assert.equal(await sheet.getByRole('link',{name:'Launch Traveller Character Sheet',exact:true}).getAttribute('href'),'tools/character-sheet/');
