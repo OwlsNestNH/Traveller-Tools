@@ -314,6 +314,7 @@ try {
   await page.getByText('Saved ship loaded.',{exact:true}).waitFor();
   equal('reload and named load preserve the complete design', (await exportDesign()).design, portable.design);
   equal('loaded LSS remains 350 days', (await metrics('#life-support-metrics')).Endurance, '350 days');
+  await openStage('life-support');
   check('named save and reload retain the checked Use LSS choice',await page.getByRole('checkbox',{name:'Use LSS',exact:true}).isChecked());
   equal('named reload retains the 28-day LSS support budget',(await metrics('[data-projection-group="operating"]'))['Support total'],'Cr 16,600');
   equal('loaded quirks retain the Hull result', (await metrics())['Hull points'], '72');
@@ -338,6 +339,7 @@ try {
   await page.locator('#new-design').click(); await ready();
   await importBytes(portable.bytes,portable.design.name);
   equal('actual downloaded JSON reimports without data loss', (await exportDesign()).design, portable.design);
+  await openStage('life-support');
   check('JSON import retains the checked Use LSS choice',await page.getByRole('checkbox',{name:'Use LSS',exact:true}).isChecked());
   equal('import stages an unsaved draft', await page.locator('#draft-status').textContent(), 'Unsaved changes');
   equal('JSON import does not overwrite named saves', await page.evaluate(key => localStorage.getItem(key), storeKey), savedBeforeBadImport);
