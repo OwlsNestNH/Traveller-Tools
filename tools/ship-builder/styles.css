@@ -1047,8 +1047,10 @@ footer {
   @page {
     margin:13mm
   }
+  html,body {
+    background:#fff!important;
+  }
   body {
-    background:#fff;
     color:#000;
     font:10pt/1.4 Arial,Helvetica,sans-serif
   }
@@ -1147,7 +1149,7 @@ footer {
     justify-content:space-between;
     gap:3mm;
     border-bottom:1px solid #dce3dc;
-    padding:1.1mm 0;
+    padding:.55mm 0;
   }
   #print-sheet .print-metrics dt {
     color:#4b6552;
@@ -1182,17 +1184,20 @@ footer {
     width:100%;
     table-layout:fixed;
     border-collapse:collapse;
-    font-size:7.6pt;
+    font-size:8pt;
     font-variant-numeric:tabular-nums;
   }
   #print-sheet thead {
     display:table-header-group;
   }
+  #print-sheet tfoot {
+    display:table-row-group;
+  }
   #print-sheet tr {
     break-inside:avoid;
   }
   #print-sheet th,#print-sheet td {
-    padding:1.2mm 1.6mm;
+    padding:.65mm 1.6mm;
     border-bottom:1px solid #cbd5cb;
     text-align:left;
     overflow-wrap:anywhere;
@@ -1212,11 +1217,11 @@ footer {
     font-weight:600;
   }
   #print-sheet .print-component-detail {
-    display:block;
-    font-size:6.9pt;
+    display:inline;
+    font-size:8pt;
     font-weight:400;
     color:#4b6552;
-    margin-top:.3mm;
+    margin:0;
   }
   #print-sheet .print-crew th:nth-child(2) {
     width:15%;

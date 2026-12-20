@@ -549,7 +549,7 @@ function renderPrintSheet() {
   const body = node('tbody');
   for (const entry of evaluation.ledger || []) {
     const row = node('tr'); const title = node('th',entry.label); title.scope='row';
-    if (entry.detail) title.append(node('span',entry.detail,'print-component-detail'));
+    if (entry.detail) title.append(node('span',' — ' + entry.detail,'print-component-detail'));
     row.append(title,node('td',fmt(entry.tons)),node('td',mcr(entry.costCr)),node('td',fmt(entry.power))); body.append(row);
   }
   ledger.append(body);
@@ -577,10 +577,9 @@ function renderPrintSheet() {
   const scope=node('footer',undefined,'print-scope');
   const coverage = evaluation.coverage || catalogue.coverage || {};
   const implemented = (coverage.implemented || []).map(coverageText).filter(Boolean);
-  const limits = (coverage.notImplemented || []).map(coverageText).filter(Boolean);
   scope.append(node('p',sourceText(catalogue.source) + ' · Ship Builder ' + (catalogue.version || 'Alpha')),
     node('p','Alpha coverage: ' + (implemented[0] || 'Implemented construction rules only.') + ' A checked result is limited to the implemented rules.'),
-    node('p',limits.length ? 'Outside this release: ' + limits.join(' ') : 'Confirm source exceptions and referee choices before use.'));
+    node('p','Additional construction limits and source references are listed in the builder’s Scope & sources. Confirm referee choices before use.'));
   sheet.append(scope);
   $('print-output').classList.add('structured-ready');
 }

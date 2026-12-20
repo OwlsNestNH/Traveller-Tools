@@ -262,6 +262,8 @@ try {
     await openStage('quirks');
     check('selected quirks remain readable at ' + width + 'px', await page.locator('[data-quirk-id="shared-damaged-thrusters"]').isVisible());
     await layout('worksheet ' + width + 'px');
+    await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0,0); });
+    await page.waitForFunction(() => window.scrollY === 0);
     await page.screenshot({path:path.join(out,'ship-builder-' + width + '.png'),fullPage:true});
   }
   await page.setViewportSize({width:1440,height:1000});
