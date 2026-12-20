@@ -56,7 +56,7 @@ function resultCell(row, field, label, format) {
   return cell;
 }
 
-function renderRow(stage, row, view, hooks) {
+function renderRow(stage, row, view, hooks, showResults = true) {
   const tr = node('tr', undefined, 'worksheet-row');
   tr.id = 'row-' + safeId(stage.id) + '-' + safeId(row.id);
   tr.dataset.worksheetRow = row.id;
@@ -121,10 +121,23 @@ function renderRow(stage, row, view, hooks) {
     remove.setAttribute('aria-label', 'Clear ' + worksheetRowName(row));
     // Keep this newly empty slot available after the API recalculates the draft.
     remove.addEventListener('click', () => hooks.keptRows.add(stage.id + ':' + row.id), {capture:true});
-    specification.append(remove);
+    // Share the primary control's input line, above any help or subrows.
+    const primaryFields = fields.querySelectorAll(':scope > .worksheet-field');
+    const actionField = primaryFields[primaryFields.length - 1];
+    if (actionField) {
+      let actions = actionField.querySelector(':scope > .field-actions');
+      if (!actions) {
+        actions = node('div', undefined, 'field-actions');
+        actionField.append(actions);
+      }
+      actionField.classList.add('has-actions', 'worksheet-clear-field');
+      fields.classList.add('worksheet-fields-with-clear');
+      actions.append(remove);
+    } else fields.append(remove);
   }
   const broad = row.controls.some(control => ['records','quirks'].includes(control.type));
-  if (broad && !row.ledgerEntries.length) {
+  if (!showResults) tr.append(specification);
+  else if (broad && !row.ledgerEntries.length) {
     specification.colSpan = 4; tr.classList.add('worksheet-record-row'); tr.append(specification);
   } else {
     tr.append(specification,
@@ -138,13 +151,19 @@ function renderRow(stage, row, view, hooks) {
 function stageTable(stage, rows, view, hooks) {
   const table = node('table', undefined, 'worksheet-table editable-worksheet');
   table.setAttribute('aria-label', stage.name + ' construction worksheet');
+  // Staffing and supplies are controls; their allocations appear elsewhere.
+  // Retain result columns if a future engine supplies entries here.
+  const showResults = !['crew', 'life-support'].includes(stage.id) || stage.rows.some(row => row.ledgerEntries.length);
+  if (!showResults) table.classList.add('worksheet-controls-only');
   const head = node('thead'), heading = node('tr');
-  for (const label of ['Component','Configuration / quantity','Used dT','Power used','MCr']) {
+  const labels = ['Component', 'Configuration / quantity'];
+  if (showResults) labels.push('Used dT', 'Power used', 'MCr');
+  for (const label of labels) {
     const th = node('th', label); th.scope = 'col'; heading.append(th);
   }
   head.append(heading); table.append(head);
   const body = node('tbody');
-  for (const row of rows) body.append(renderRow(stage, row, view, hooks));
+  for (const row of rows) body.append(renderRow(stage, row, view, hooks, showResults));
   table.append(body); return table;
 }
 

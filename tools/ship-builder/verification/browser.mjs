@@ -528,6 +528,10 @@ try {
     check('source weapon dropdown has an accessible label at ' + width + 'px',await slot.evaluate(x=>!!x.labels?.length));
     await slot.selectOption(width === 320 ? 'Pulse Laser' : 'Beam Laser'); await ready();
     equal('accessible weapon dropdown works at ' + width + 'px', await slot.inputValue(), width === 320 ? 'Pulse Laser' : 'Beam Laser');
+    await openStage('crew');
+    await page.locator('#section-crew').screenshot({path:path.join(out,'ship-builder-crew-' + width + '.png')});
+    await openStage('life-support');
+    await page.locator('#section-life-support').screenshot({path:path.join(out,'ship-builder-life-support-' + width + '.png')});
     await openStage('quirks');
     check('selected quirks remain readable at ' + width + 'px', await page.locator('[data-quirk-id="shared-damaged-thrusters"]').isVisible());
     await layout('worksheet ' + width + 'px');
