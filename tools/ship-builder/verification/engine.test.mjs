@@ -11,7 +11,8 @@ test('fresh designs and catalogue data are independent mutable copies',()=>{
   assert.equal(evaluateDesign(second).status,'checked');
 });
 test('example identities are explicit and the empty workbook is an unfinished design',()=>{
-  assert.equal(getExamples().length,5);assert.throws(()=>createExample('unknown'),/Unknown/);
+  assert.deepEqual(getExamples().map(x=>x.id),['merchant-200','blank-100','courier-200','small-craft-25','advanced-400','harrier-hg2022','ruguelka-corsair-hg2022']);
+  assert.throws(()=>createExample('unknown'),/Unknown/);
   const e=evaluateDesign(createExample('blank-100'));assert.equal(e.status,'invalid');
   assert.ok(e.diagnostics.some(issue=>issue.code==='NO_BRIDGE'));assert.equal(e.totals.costCr,5000000);
   assert.equal(e.totals.lssCarried,400);assert.equal(e.totals.lssEnduranceDays,null);

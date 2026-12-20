@@ -24,12 +24,18 @@ The source model is retained separately from the adaptation’s correction layer
 | --- | --- |
 | Source defects | `Options!A509` has a stable **Standard Craft Docking System** identity instead of a self-dependent label. `Main!L341` and `M341` use the correct second alien-options table for power and price. These are worksheet-reference repairs. |
 | Hull | Base Hull uses completed tonnage units: an ordinary 101-ton hull starts with 40 Hull, not 40.4 (**High Guard Update 2022, p10**). Base rounding precedes profile, configuration and reinforcement modifiers. Source additive modifier conventions remain; relevant stacking and fractional final results request referee review rather than inventing a final rounding rule. |
-| Power | Jump sizing includes **full basic systems by default**. Reduced basic systems is an explicit emergency policy with a warning (**High Guard, pp17–18**). Normal and jump demand remain separate; the larger controls sizing. Automatic reactor sizing resolves loads that depend on reactor fuel volume, and reports failure if it cannot converge. Solar availability requires review. |
+| Power | Jump sizing includes **full basic systems by default**. Reduced basic systems is an explicit emergency policy with a warning (**High Guard, pp17–18**). Normal and jump demand remain separate; the larger controls automatic sizing. A manually sized plant that meets full basic demand but cannot run all selected loads requires an operating-allocation review; it is not enlarged silently. Generation below full basic demand and automatic-sizing failures remain errors. Automatic sizing resolves loads that depend on reactor fuel volume; solar availability requires review. |
 | Scoops | A streamlined hull retains its inherent fuel scoops without a separate purchase (**High Guard, p49**). |
 | Computers | `/bis` adds five processing points for **Jump Control only**; it does not increase general, Hop or Skip processing. `/fib` and `/bis` each add 50% to price. Installed Jump/Hop/Skip drives require matching software and sufficient processing on the selected computer; additional programs have their own price and computer assignment (**Core Update 2022, p181; High Guard, pp20,78**). |
 | Staffing | Fractional requirements round upward, except officers explicitly specified per full crew group. Fixed mounts need gunners; large bays use four operators before applicable military treatment. Commercial medics include passengers. Engineering and maintenance use the relevant carried-craft and external-hull facts (**High Guard, pp22–23,28; Core, p183**). |
 | Support | Installed accommodation overhead and actual-person consumables are calculated separately, replacing the worksheet’s assigned-person-only support total (**Core, p154; High Guard, pp50–51**). |
 | Maintenance | The parent ship’s price basis excludes carried craft, with the same design-price adjustment applied to that exclusion. The base period charge is this basis divided by 12,000, then applicable source modifiers and quirks are applied. Ownership and ship shares do not reduce maintenance (**Core, pp154,183; High Guard, p25**). |
+
+## Referee option: additional advantages
+
+**Allow additional advantages** is an optional checkbox, off by default. The normal Advanced / Very Advanced / High Technology tiers allow 1 / 2 / 3 advantage points, with TL increases of 1 / 2 / 3 and price increases of 10% / 25% / 50% (**High Guard, pp70–71**). Some effects consume two points; repeated effects require referee discretion and their modifiers add.
+
+The checkbox relaxes only the positive advantage-point allowance in the existing three component selectors. Tier and component TL eligibility, category exclusions, disadvantage limits and construction formulas still apply. Automatic effect selections retain their ordinary defaults; enabling the checkbox does not automatically add improvements. The selected source tier’s TL and price rules remain in use, with no invented fourth-tier surcharge or TL increase. Each excess displays its weighted points and ordinary allowance as a referee-review item. Unchecking preserves the choices and restores normal validation. This is an explicit override, not ordinary rules-as-written legality.
 
 ## People, recommendations and payroll
 
@@ -70,13 +76,54 @@ All Core spacecraft quirk outcomes are represented by 23 distinct selections (**
 
 The selected worksheet itself lists unfinished work: additional modules/subcraft from SCC; direct reaction-fuel entry; Hhkar/Aurolee weapons; drop-tank organization and possible alternate types; alien-option validation; multiple bridges; and automatic cargo-capacity switching with jump range. Catalogue coverage does not fill those source TODOs or supply unrecorded rules. Applicable source restrictions, uncertain inputs, custom components and unresolved formula paths remain visible for review.
 
+## Named source examples
+
+Two editable examples are implemented; a comprehensive published-ship selector remains deferred. **Harrier — HG2022 adaptation** uses *The Pirates of Drinax, Book 2: The Trojan Reach (Updated)*, pp8–12. **Ruguelka Corsair — corrected HG2022 build** uses the **original *Aliens of Charted Space Volume 1* (2020), p236**. These are documented reconstructions under the current engine, with no hidden balancing components.
+
+| Calculated property | Harrier | Corrected Ruguelka |
+| --- | ---: | ---: |
+| Hull displacement / TL | 200 tons / TL15 | 400 tons / TL12 |
+| Hull points | 88 | 160 |
+| Thrust / Jump | 6 / 2 | 5 / 2 |
+| Mothership cargo | 29.42 tons | 63 tons |
+| Price under the example’s stated basis | MCr361.206 | MCr195.240 |
+| Manual generation / full selected normal load | 260 / 287 Power | 390 / 313 Power |
+| Assigned complement | 11 | 19 |
+| Example LSS load / daily consumption | 800 / 11 | 1,600 / 19 |
+
+### Harrier
+
+The published jump drive combines Early Jump, Size Reduction and Stealth Jump: three effects costing **four points**, so the example enables the referee override. Its M-drive’s three Size Reductions and barbette’s Accurate plus High Yield fit the ordinary three-point allowance. The example retains the as-built Hull 88 and 260-power plant. The publication explicitly describes power-allocation limits; the 287-Power simultaneous normal load remains a review item. The damaged campaign Hull 72 and Power 195 are not applied.
+
+The principal construction differences are visible:
+
+| Component | Published p10 | Current HG2022 calculation |
+| --- | ---: | ---: |
+| Armour | 6 tons; MCr2.6 | 7.68 tons; MCr3.84 |
+| Manoeuvre drive | MCr25.2 | MCr36 |
+| Jump drive | MCr3.0375 | MCr33.75 |
+| Particle barbette | MCr7.5 | MCr12 |
+| Armoury | MCr0.3 | MCr0.25 |
+
+The printed table also has internal discrepancies: listed installed volume leaves 31.1 tons, while cargo is printed as 29.7; listed prices total MCr354.1375, whose 10%-discounted value is MCr318.72375 rather than the printed MCr318.94875. The example’s 10% Standardised discount and mapping of the older Superior Stealth to current Advanced stealth are explicit adaptation assumptions. Neither the printed total nor cargo figure is forced through an unexplained adjustment.
+
+### Ruguelka
+
+The corrected example keeps the approved **400-ton hull and 63-ton cargo allocation**, retaining its other capabilities: Armour 6, M5/J2, six pulse lasers and six missile racks in four triple turrets, modular cutter, ten staterooms, six low berths and the 19-person complement. The source’s listed components plus 72 tons of cargo exceed the hull by three tons; current streamlined-armour rules add another six tons. Reducing cargo by nine tons resolves that discrepancy without reducing the listed systems. The nine-ton common area remains a visible reduction from the worksheet’s suggested allocation.
+
+The printed component prices sum to **MCr195.437**, compared with the stated **MCr189.4**. The example calculates **MCr195.240** using current component construction prices, including an **undiscounted MCr11.93 cutter** and current computer pricing. Construction cost versus a separately purchased craft’s quoted price is an explicit price-basis ambiguity; the example does not silently substitute the publication’s MCr10.287 cutter price or force its ship total.
+
+### Crew and supply assumptions
+
+The examples load the published role counts. Harrier berthing is illustrative: captain, pilot, astrogator and engineer each have a single room; the other seven people share four rooms. Ruguelka’s captain has one room and the other eighteen people share nine. No unprinted combined duties are assigned, so uncovered recommendations remain visible. Low berths are empty. Full internal LSS is an example load under **Cluster Truck p14**, not a published initial inventory. Both examples retain `review` status for their stated operating or allocation decisions.
+
 ## Persistence, diagnostics and verification
 
 Saved designs use **schema 2** with source-addressed inputs. Schema-1 migration preserves representable settings and overflow records. Import checks recognized fields and record types; correctable invalid numeric drafts are retained for diagnostics instead of being silently clamped.
 
 `checked` means the evaluated design has no current diagnostic. `review` retains an operating assumption, source limitation or referee decision; `invalid` identifies unresolved calculations or violated constraints. None certifies every referenced supplement or every possible combination.
 
-Native verification covers formula evaluation and spills, catalogue coverage and eligibility, migration, independent arithmetic fixtures, direct-book regressions, crew/support integration, physical LSS and quirks. Run it with:
+Native verification covers formula evaluation and spills, catalogue coverage and eligibility, migration, independent arithmetic fixtures, direct-book regressions, crew/support integration, physical LSS, quirks, the scoped advantage override and named-example reconciliations. Run it with:
 
 ```sh
 node --test tools/ship-builder/verification/*.test.mjs

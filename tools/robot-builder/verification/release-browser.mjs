@@ -30,7 +30,8 @@ try {
     await page.goto(site);
     const card = page.locator('.tool-card').filter({has: page.getByRole('heading', {name: 'Robot Builder - Beta', exact: true})});
     check('homepage beta card ' + width, await card.count() === 1);
-    check('nine tool cards including the Character Sheet ' + width, await page.locator('.tool-card').count() === 9);
+    check('ten tool cards including the Character Sheet and Ship Builder ' + width, await page.locator('.tool-card').count() === 10);
+    check('Ship Builder card retained ' + width, await page.getByRole('heading', {name: 'Traveller Ship Builder', exact: true}).isVisible());
     check('Character Sheet card retained ' + width, await page.getByRole('heading', {name: 'Traveller Character Sheet', exact: true}).isVisible());
     await layout(page, 'homepage ' + width);
     const launch = page.waitForEvent('popup');

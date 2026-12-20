@@ -113,3 +113,21 @@ test('evaluation results are detached from cached operations, additions and sour
   const invalid=evaluateDesign({schemaVersion:999});invalid.source.attribution='Changed again';
   assert.equal(evaluateDesign(d).source.attribution,expected.source.attribution);
 });
+test('manual generation that supports basic systems can require an explicit operating allocation',()=>{
+  const manual=evaluateDesign(createDesign({autoPower:false,powerOutput:40}));
+  const issue=manual.diagnostics.find(x=>x.code==='POWER_SHORTFALL');
+  assert.equal(issue.severity,'warning');assert.match(issue.message,/allocate power/);
+  assert.equal(manual.totals.powerGenerated,40);assert.equal(manual.totals.powerRemaining,-20);
+  assert.equal(evaluateDesign(createDesign({autoPower:false,powerOutput:10})).diagnostics.find(x=>x.code==='POWER_SHORTFALL').severity,'error');
+});
+test('extra-advantage waiver broadens choices without changing automatic selections',()=>{
+  let d=createDesign();for(const [field,value]of [['Main!D4',15],['Main!G24','Jump 2'],['Main!F67','Computer/10'],['Main!N24','High Technology']])d=change(d,field,value);
+  const baseline=evaluateDesign(d);d=change(d,'allowAdditionalAdvantages',true);
+  assert.deepEqual(evaluateDesign(d).totals,baseline.totals);assert.deepEqual(evaluateDesign(d).ledger,baseline.ledger);
+  for(const [field,value]of [['Main!O24','Early Jump'],['Main!P24','Size Reduction'],['Main!Q24','Stealth Jump']])d=change(d,field,value);
+  const excess=evaluateDesign(d);assert.ok(has(excess,'ADDITIONAL_ADVANTAGES'));assert.equal(excess.status,'review');
+  const off=change(d,'allowAdditionalAdvantages',false);assert.equal(evaluateDesign(off).status,'invalid');assert.equal(off.inputs['Main!Q24'],'Stealth Jump');
+  assert.deepEqual(evaluateDesign(change(off,'allowAdditionalAdvantages',true)),excess);
+  assert.deepEqual(importDesign(exportDesign(d)),d);
+  const old=structuredClone(d);delete old.allowAdditionalAdvantages;assert.equal(importDesign(JSON.stringify(old)).allowAdditionalAdvantages,false);
+});

@@ -1277,12 +1277,21 @@ footer {
     margin:1mm 0 0;
     overflow-wrap:anywhere;
   }
-  #print-sheet .print-grid {
+  #print-sheet .print-grid,#print-sheet .print-columns {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:1.6mm 2mm;
     align-items:start;
     margin-bottom:2mm;
+  }
+  #print-sheet .print-columns.print-single-column {
+    grid-template-columns:1fr;
+  }
+  #print-sheet .print-column {
+    min-width:0;
+  }
+  #print-sheet .print-column>.print-panel:last-child {
+    margin-bottom:0;
   }
   #print-sheet .print-panel {
     margin:0 0 2mm;
@@ -1365,7 +1374,7 @@ footer {
     break-inside:avoid;
   }
   #print-sheet th,#print-sheet td {
-    padding:.65mm 1.6mm;
+    padding:.45mm 1.6mm;
     border-bottom:1px solid #cbd5cb;
     text-align:left;
     overflow-wrap:anywhere;

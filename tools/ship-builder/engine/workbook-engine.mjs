@@ -3,6 +3,8 @@ import CONTROLS from './workbook-controls.mjs';
 import {createWorkbook,isFormulaError} from './formula-runtime.mjs';
 import {buildWorkbookCatalogue,applyWorkbookAction} from './workbook-catalogue.mjs';
 import {evaluateWorkbookOperations} from './workbook-operations.mjs';
+import {getHighTechCorrections,getHighTechDiagnostics} from './high-tech-overrides.mjs';
+import {getPublishedExampleEntries,getPublishedExample} from './published-examples.mjs';
 import {legacyCreateDesign,legacyCreateExample,legacyApplySelection} from './legacy-schema.mjs';
 import {migrateLegacy} from './legacy-migration.mjs';
 import {getQuirkControl,QUIRKS,evaluateQuirks} from './quirks.mjs';
@@ -14,8 +16,8 @@ export const SOURCE=Object.freeze({title:'Technetium’s MGT2 High Guard Workshe
 const clone=structuredClone;
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 const manifest=new Map(CONTROLS.controls.map(c=>[`Main!${c.cell}`,c]));
-const topKeys=['schemaVersion','name','notes','inputs','quirks','lssLoadMode','lssUnits','consumablesMode','accountingDays','ratePeriodDays','lssUnitPriceCr','jumpPowerMode','autoPower','customComponents','legacyExtras','additionalDuties','additionalFTLSoftware'];
-const defaults={schemaVersion:2,name:'Untitled ship',notes:'',inputs:{},quirks:[],lssLoadMode:'full',lssUnits:0,consumablesMode:'core',accountingDays:30,ratePeriodDays:30,lssUnitPriceCr:150,jumpPowerMode:'full',autoPower:true,customComponents:[],legacyExtras:[],additionalDuties:[],additionalFTLSoftware:[]};
+const topKeys=['schemaVersion','name','notes','inputs','quirks','lssLoadMode','lssUnits','consumablesMode','accountingDays','ratePeriodDays','lssUnitPriceCr','jumpPowerMode','autoPower','allowAdditionalAdvantages','customComponents','legacyExtras','additionalDuties','additionalFTLSoftware'];
+const defaults={schemaVersion:2,name:'Untitled ship',notes:'',inputs:{},quirks:[],lssLoadMode:'full',lssUnits:0,consumablesMode:'core',accountingDays:30,ratePeriodDays:30,lssUnitPriceCr:150,jumpPowerMode:'full',autoPower:true,allowAdditionalAdvantages:false,customComponents:[],legacyExtras:[],additionalDuties:[],additionalFTLSoftware:[]};
 const exampleDuties=[{crewRow:348,role:'sensop'},{crewRow:349,role:'administrator'},{crewRow:349,role:'medic'},{crewRow:351,role:'maintenance'}];
 const legacyRooms={luxury:'Luxury Staterooms',high:'High Staterooms',standard:'Staterooms',double:'Staterooms, Double Occupancy',barracks:'Barracks',low:'Low Berths'};
 const ftlPrograms=new Map(Object.entries(MODEL.sheets.Computer.values).filter(([cell,value])=>/^A\d+$/.test(cell)&&typeof value==='string'&&/^(Jump|Hop|Skip) Control\/\d+$/.test(value)).map(([cell,value])=>[value,Number(cell.slice(1))]));
@@ -25,6 +27,7 @@ function numericRecord(record,fields,path){keys(record,fields,path);for(const ke
 function checked(input){
   if(input?.schemaVersion===1)return checked(migrateLegacy(input));
   if(plain(input)&&input.schemaVersion===2&&!Object.hasOwn(input,'additionalFTLSoftware'))input={...input,additionalFTLSoftware:[]};
+  if(plain(input)&&input.schemaVersion===2&&!Object.hasOwn(input,'allowAdditionalAdvantages'))input={...input,allowAdditionalAdvantages:false};
   keys(input,topKeys,'design');if(input.schemaVersion!==2)throw new TypeError('Unsupported ship design schema version.');
   for(const key of topKeys)if(!Object.hasOwn(input,key))throw new TypeError(`${key} is required.`);
   for(const [key,max]of [['name',120],['notes',5000]])if(typeof input[key]!=='string'||input[key].length>max)throw new TypeError(`${key} must be text of at most ${max} characters.`);
@@ -41,6 +44,7 @@ function checked(input){
   for(const [key,values]of Object.entries({lssLoadMode:['full','manual'],consumablesMode:['core','lss'],jumpPowerMode:['full','emergency']}))if(!values.includes(input[key]))throw new TypeError(`${key}: unknown selection.`);
   for(const key of ['lssUnits','accountingDays','ratePeriodDays','lssUnitPriceCr'])finite(input[key],key);
   if(typeof input.autoPower!=='boolean')throw new TypeError('autoPower must be true or false.');
+  if(typeof input.allowAdditionalAdvantages!=='boolean')throw new TypeError('allowAdditionalAdvantages must be true or false.');
   if(!Array.isArray(input.customComponents)||input.customComponents.length>100)throw new TypeError('customComponents must contain at most 100 rows.');
   input.customComponents.forEach((r,i)=>numericRecord(r,['label','quantity','tons','costCr','power'],`customComponents[${i}]`));
   if(!Array.isArray(input.legacyExtras)||input.legacyExtras.length>300)throw new TypeError('legacyExtras must contain at most 300 migration records.');
@@ -70,9 +74,11 @@ export function getExamples(){return [
   {id:'blank-100',name:'100-ton empty source hull',description:'The source baseline; deliberately lacks its operating systems.'},
   {id:'courier-200',name:'200-ton jump-2 courier',description:'Streamlined synthetic M2/J2 courier with fuel processing.'},
   {id:'small-craft-25',name:'25-ton small craft',description:'A small-craft starting point; choose the mission fittings.'},
-  {id:'advanced-400',name:'400-ton TL16 starting point',description:'Higher technology, including molecular bonded armour.'}
+  {id:'advanced-400',name:'400-ton TL16 starting point',description:'Higher technology, including molecular bonded armour.'},
+  ...getPublishedExampleEntries()
 ];}
 export function createExample(id){
+  const published=getPublishedExample(id);if(published)return createDesign(published);
   if(id==='merchant-200')return createDesign();
   if(['blank-100','courier-200'].includes(id)){const d=migrateLegacy(legacyCreateExample(id));if(id==='courier-200')d.additionalDuties=clone(exampleDuties);return checked(d);}
   if(id==='small-craft-25')return createDesign({schemaVersion:2,name:'Small craft',inputs:{'Main!D4':8,'Main!G4':25,'Main!G19':'Thrust 1','Main!E30':'Fusion (TL 8)','Main!F53':'Cockpit','Main!B348':1,'Main!F348':'Acceleration Seats','Main!H385':1},notes:'Synthetic 25-ton small-craft starting point.'});
@@ -153,6 +159,7 @@ function context(input){
   const correctedPower=`=LET(jump, SUM(${jumpBasic}, MAX(MAX(L24:L25)-H34, 0)), normal, SUM(L4:L18,MAX(L19:L20),L21:L23,L26:L63,L112:L341,L373:L422,${addPower}), MAX(jump, normal))`;
   const hullFormula='=ROUNDDOWN(dataTonnageExternal/IF(dataType="Luriani",2,VLOOKUP(dataTonnageExternal,$A$101:$B$104,2)),0)*(1+IF(dataType="K\'Kree",-0.25,0)+VLOOKUP(Main!G5,hullConfiguration,6,)+VLOOKUP(Main!F10,hullReinforcement,6,))';
   const corrections={
+    ...getHighTechCorrections(d.allowAdditionalAdvantages),
     'Options!A509':'Standard Craft Docking System',
     'Main!L341':MODEL.sheets.Main.formulas.L341.replaceAll('optionsAlien1','optionsAlien2'),
     'Main!M341':MODEL.sheets.Main.formulas.M341.replaceAll('optionsAlien1','optionsAlien2'),
@@ -167,6 +174,16 @@ function context(input){
       return evaluateQuirks(d.quirks,{maintenanceCr:base,hullPoints:0}).totals.maintenanceCr;
     }
   };
+  if(d.allowAdditionalAdvantages){
+    // Broaden selectable advantages without choosing extra ones automatically.
+    // The ordinary defaults use the identical inputs with the waiver disabled;
+    // explicit O/P/Q choices continue to win, including an over-budget choice.
+    const standard=context({...d,allowAdditionalAdvantages:false}).w;
+    for(const control of CONTROLS.controls){
+      const field=`Main!${control.cell}`;
+      if(control.autoFormula&&/^Advantage or disadvantage/.test(control.label)&&!Object.hasOwn(inputs,field))corrections[field]=standard.cell('Main',control.cell);
+    }
+  }
   if(inputs['Main!G5']==='Streamlined')corrections['Main!F45']='Fuel Scoops';
   // Fuel-storage loads can themselves depend on reactor size. Solve the actual
   // numerical design to a stable whole-power output instead of introducing a
@@ -199,6 +216,7 @@ const operationControls=d=>[
 export function getCatalogue(input=createDesign()){
   const {d,w}=context(input);const catalogue=buildWorkbookCatalogue(d,w);
   catalogue.version=VERSION;catalogue.source=SOURCE;catalogue.examples=getExamples();
+  catalogue.stages.find(s=>s.id==='hull')?.controls.push({field:'allowAdditionalAdvantages',label:'Allow additional advantages',type:'checkbox',value:d.allowAdditionalAdvantages,help:'Referee override: allow extra positive advantage points within the existing component selectors. Automatic choices stay within normal limits. Tier eligibility, component exclusions and disadvantage limits remain; the selected tier’s cost and TL rules stay in use. Excess points are identified on the final sheet.',source:'High Guard Update 2022 pp70–71; explicit referee override'});
   const power=catalogue.stages.find(s=>s.id==='power');
   power?.controls.unshift({field:'autoPower',label:'Size reactor automatically',type:'checkbox',value:d.autoPower,help:'Sizes the primary reactor for the selected operating policy. Solar power remains separately identified.'},{field:'jumpPowerMode',label:'Basic systems during jump',type:'select',value:d.jumpPowerMode,options:[{value:'full',label:'Full basic systems'},{value:'emergency',label:'Reduced basic systems (emergency)'}],help:'Reduced basic systems is an explicit operating compromise, not the default.',source:'High Guard Update 2022 pp17–18'});
   for(const stage of catalogue.stages)for(const c of [...stage.controls,...(stage.families??[]).flatMap(f=>f.blocks.flatMap(b=>b.controls))])if(c.field==='Main!H30')Object.assign(c,{mode:d.autoPower?'automatic':'manual',readOnly:d.autoPower,value:w.cell('Main','H30'),overrideAction:d.autoPower?{id:'reactor:manual',label:'Set manually'}:undefined,resetAction:d.autoPower?undefined:{id:'reactor:auto',label:'Size automatically'}});
@@ -251,6 +269,7 @@ export function evaluateDesign(input){
   const {d,w,additions,extras}=ctx,diagnostics=[],issue=issueFactory(diagnostics);
   if(ctx.autoPowerFailure)issue('error','AUTO_POWER_UNRESOLVED','Main!H30','power',ctx.autoPowerFailure);
   sourceValidation(d,w,issue);
+  diagnostics.push(...getHighTechDiagnostics(w,d.allowAdditionalAdvantages));
   const hull=w.cell('Main','G4'),tl=w.cell('Main','D4');
   if(!validNumber(hull)||hull<5||hull>2000||!Number.isInteger(hull))issue('error','HULL_RANGE','Main!G4','hull','Hull displacement must be a whole number from 5 to 2,000 tons.');
   if(!validNumber(tl)||tl<5||tl>30||!Number.isInteger(tl))issue('error','TECH_LEVEL_RANGE','Main!D4','hull','The worksheet supports whole tech levels from 5 through 30.');
@@ -290,6 +309,10 @@ export function evaluateDesign(input){
     const zeroFeature=(row===45&&w.cell('Main','F45')==='Fuel Scoops')||row===112&&w.cell('Main','E112')!=='None';
     if(!tons&&!costCr&&!power&&!rawPower&&!zeroFeature)continue;
     const details=CONTROLS.controls.filter(c=>c.row===row&&['H','I'].includes(c.cell.replace(/\d+/,''))).map(c=>{const v=w.cell('Main',c.cell);return validNumber(v)&&v?`${c.label}: ${v}${c.unit?' '+c.unit:''}`:'';}).filter(Boolean);
+    for(const control of CONTROLS.controls.filter(c=>c.row===row&&c.column>=14&&c.column<=17)){
+      const value=w.cell('Main',control.cell);
+      if(value!==null&&value!==0&&!isFormulaError(value)&&!['','None','-','—'].includes(String(value).trim()))details.push(`${control.label}: ${value}`);
+    }
     if(row>=67&&row<=108&&rawPower)details.push(`${rawPower} processing`);
     ledger.push({id:ledgerIds[row]??`main-${row}`,sourceRow:row,section:rowStage(row),label:rowLabel(w,row),detail:details.join('; '),tons,costCr,power,source:`Technetium v1.30.05, Main!${row}`});
   }
@@ -324,7 +347,10 @@ export function evaluateDesign(input){
   const ammoLoaded=Array.from({length:8},(_,i)=>194+i).some(r=>num('Main',`H${r}`)>0&&w.cell('Main',`D${r}`)!=='None');
   if(ammoWeapon&&!ammoLoaded)issue('warning','AMMUNITION_REQUIRED','Main!D194','ammunition','A weapon uses ammunition, but no ammunition is selected. Add the intended stock and storage allocation.');
   if(Object.hasOwn(d.inputs,'Main!H396')&&d.inputs['Main!H396']<num('Commons','C3'))issue('warning','COMMONS_REDUCTION','Main!H396','common-areas','The manual common area is below the worksheet’s suggested allocation.');
-  if(powerGenerated<powerRequired)issue('error','POWER_SHORTFALL','Main!H30','power',`The selected load requires ${powerRequired} power; installed generation provides ${powerGenerated}.`,'High Guard Update 2022 pp17–18');
+  if(validNumber(powerGenerated)&&validNumber(powerRequired)&&powerGenerated<powerRequired){
+    const allocation=!d.autoPower&&validNumber(basicPower)&&powerGenerated>=basicPower&&powerGenerated>0;
+    issue(allocation?'warning':'error','POWER_SHORTFALL','Main!H30','power',allocation?`The full selected load requires ${powerRequired} power; the manual plant provides ${powerGenerated}. Basic systems can run, but allocate power between drives, weapons and other systems before operation. The plant has not been enlarged automatically.`:`The selected load requires ${powerRequired} power; installed generation provides ${powerGenerated}.`,'High Guard Update 2022 pp17–18');
+  }
   if(solarPower>0)issue('warning','SOLAR_CONDITIONS','Main!E32','power',`${solarPower} power depends on the installed solar systems and operating conditions; confirm availability for the mission.`);
   if(d.jumpPowerMode==='emergency')issue('warning','REDUCED_BASIC_SYSTEMS','jumpPowerMode','power','Jump power assumes reduced basic systems. Apply the emergency operating consequences; full basic systems are the default.','High Guard Update 2022 p18');
   if(!Number.isInteger(hullPointsAsBuilt))issue('warning','FRACTIONAL_HULL','Main!F10','hull','Hull modifiers produce a fractional result. The builder retains that fraction; confirm rounding with the referee.');

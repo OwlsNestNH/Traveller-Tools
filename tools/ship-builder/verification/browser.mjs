@@ -16,6 +16,7 @@ const browser = await chromium.launch({headless:true});
 const context = await browser.newContext({viewport:{width:1440,height:1000},locale:'en-US',acceptDownloads:true});
 const checks = [], errors = [], dialogs = [], failedResources = [];
 let dialogDecision = 'accept';
+let pdfPages = null;
 const check = (label, value) => { assert.ok(value, label); checks.push(label); };
 const equal = (label, actual, expected) => { assert.deepEqual(actual, expected, label); checks.push(label); };
 context.on('page', target => {
@@ -321,6 +322,38 @@ try {
   check('replacing an unsaved draft asks for confirmation', dialogs.length === beforeCancel + 1 && /unsaved/i.test(dialogs.at(-1).message));
   equal('cancel keeps the imported design', (await exportDesign()).design, portable.design);
 
+  // The two approved book adaptations are editable examples, not a separate
+  // preset catalogue. Loading them must not write over the named CI saves.
+  await page.locator('#example-design').selectOption('harrier-hg2022');
+  await page.locator('#load-example').click();
+  await page.waitForFunction(()=>document.querySelector('#ship-name')?.value==='Harrier (High Guard 2022 adaptation)');await ready();
+  let exampleSummary=await metrics(),exampleSupplies=await metrics('#life-support-metrics');
+  equal('Harrier loads its approved drive, Hull and cargo values',[exampleSummary.Thrust,exampleSummary.FTL,exampleSummary['Hull points'],exampleSummary['Cargo available']],['6 G','Jump 2','88','29.42 dT']);
+  equal('Harrier shows its construction cost and explicit operating power',[await cost(),exampleSummary['Power generated'],exampleSummary['Power required']],['MCr 361.206','260','287']);
+  equal('Harrier crew and stores use its actual complement',[exampleSummary.Crew,exampleSupplies['Internal stowage'],exampleSupplies['Daily use']],['11','800 units','11 units/day']);
+  const harrier=(await exportDesign()).design;
+  equal('Harrier opens with the approved advantage override',harrier.allowAdditionalAdvantages,true);
+  equal('Harrier retains the three explicit four-point advantages',['O24','P24','Q24'].map(cell=>harrier.inputs['Main!'+cell]),['Early Jump','Size Reduction','Stealth Jump']);
+  check('Harrier exposes review status',await page.locator('#design-status').evaluate(element=>element.classList.contains('review')));
+  const harrierPrint=await page.locator('#print-sheet').textContent();
+  check('Harrier print preserves all selected advantages and the referee warning',['Early Jump','Size Reduction','Stealth Jump','referee review'].every(text=>harrierPrint.includes(text)));
+  await change('hull','allowAdditionalAdvantages',false);
+  check('disabling the allowance makes the over-budget Harrier invalid',await page.locator('#design-status').evaluate(element=>element.classList.contains('invalid')));
+  equal('turning off the allowance retains every explicit source input',(await exportDesign()).design.inputs,harrier.inputs);
+  await change('hull','allowAdditionalAdvantages',true);
+  check('reenabling the allowance restores Harrier review status',await page.locator('#design-status').evaluate(element=>element.classList.contains('review')));
+  equal('turning the allowance back on restores the exact Harrier draft',(await exportDesign()).design,harrier);
+  await page.locator('#example-design').selectOption('ruguelka-corsair-hg2022');
+  await page.locator('#load-example').click();
+  await page.waitForFunction(()=>document.querySelector('#ship-name')?.value==='Ruguelka Corsair (corrected HG2022 build)');await ready();
+  exampleSummary=await metrics();exampleSupplies=await metrics('#life-support-metrics');
+  equal('Ruguelka loads its approved 63-ton cargo configuration',[exampleSummary.Thrust,exampleSummary.FTL,exampleSummary['Hull points'],exampleSummary['Cargo available']],['5 G','Jump 2','160','63 dT']);
+  equal('Ruguelka shows the corrected construction cost and power',[await cost(),exampleSummary['Power generated'],exampleSummary['Power required']],['MCr 195.24','390','313']);
+  equal('Ruguelka crew and stores use its actual complement',[exampleSummary.Crew,exampleSupplies['Internal stowage'],exampleSupplies['Daily use']],['19','1,600 units','19 units/day']);
+  equal('loading book examples preserves named browser saves',await page.evaluate(key=>localStorage.getItem(key),storeKey),savedBeforeBadImport);
+  await importBytes(portable.bytes,portable.design.name);
+  equal('the synthetic layout and print fixture is restored exactly',(await exportDesign()).design,portable.design);
+
   // Exercise the same accessible controls at every supported layout, including
   // an editable record and the long quirk descriptions, not only the empty page.
   await addFamily('weapons','weapons-turrets','Single Turret');
@@ -368,17 +401,21 @@ try {
   check('interactive construction controls are excluded from print', await page.locator('.shell').isHidden());
   check('the structured ship sheet is visible in print', await page.locator('#print-sheet').isVisible());
   check('the long text audit is not duplicated in the printed ship sheet', await page.locator('#print-statblock').isHidden());
-  await page.pdf({path:path.join(out,'synthetic-ship-sheet.pdf'),format:'A4',printBackground:true});
+  const pdf=await page.pdf({path:path.join(out,'synthetic-ship-sheet.pdf'),format:'A4',printBackground:true});
+  // This Chromium-generated fixture has ordinary uncompressed Page dictionaries.
+  // Check its actual PDF bytes, not an estimated DOM height or a print CSS rule.
+  pdfPages=(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length;
+  equal('the simple synthetic ship record fits on one readable A4 page',pdfPages,1);
   await page.emulateMedia({media:'screen'});
   equal('printing leaves the design unchanged', (await exportDesign()).design, beforePrint);
   equal('printing leaves all named saves unchanged', await page.evaluate(key => localStorage.getItem(key), storeKey), savedBeforeBadImport);
   equal('no tool resources failed to load', failedResources, []);
   equal('no browser runtime errors', errors, []);
-  await fs.writeFile(path.join(out,'browser-summary.json'),JSON.stringify({status:'passed',count:checks.length,checks,errors,failedResources,viewports:[1440,768,390,320]},null,2));
+  await fs.writeFile(path.join(out,'browser-summary.json'),JSON.stringify({status:'passed',count:checks.length,checks,errors,failedResources,pdfPages,viewports:[1440,768,390,320]},null,2));
   console.log('PASS ' + checks.length + ' Ship Builder browser checks');
 } catch (error) {
   await page.screenshot({path:path.join(out,'ship-builder-failure.png'),fullPage:true}).catch(() => {});
-  await fs.writeFile(path.join(out,'browser-summary.json'),JSON.stringify({status:'failed',count:checks.length,message:error.message,stack:error.stack,checks,errors,failedResources,dialogs},null,2));
+  await fs.writeFile(path.join(out,'browser-summary.json'),JSON.stringify({status:'failed',count:checks.length,message:error.message,stack:error.stack,checks,errors,failedResources,pdfPages,dialogs},null,2));
   throw error;
 } finally {
   await browser.close();

@@ -694,14 +694,35 @@ function renderPrintSheet() {
     for (const [name, value] of values) { const row = node('div'); row.append(node('dt',name),node('dd',value)); list.append(row); }
     return list;
   };
-  const overview = node('div', undefined, 'print-grid');
+  const overview = node('div', undefined, 'print-columns');
+  const columns=[node('div',undefined,'print-column'),node('div',undefined,'print-column')];
+  const appendOverview=()=>{
+    for(const column of columns) if(column.childElementCount) overview.append(column);
+    if(overview.childElementCount===1) overview.classList.add('print-single-column');
+    if(overview.childElementCount) sheet.append(overview);
+  };
+  const inactivePrintRows={
+    systems:new Set(['Secondary computer']),
+    fuel:new Set(['Reaction fuel','Primary reactor','Solar generation','Battery reserve']),
+    crew:new Set(['Passengers','Awake','Frozen'])
+  };
+  const inactive=value=>value===0||(typeof value==='string'&&/^(?:none|-|—|0)$/i.test(value.trim()));
   if (projection) {
+    let extraGroup=0;
     for (const group of projection.groups || []) {
-      if (!group.rows?.length && !group.note) continue;
+      const printableRows=(group.rows||[]).filter(row=>{
+        if(['systems','crew'].includes(group.id)&&ratingValues.some(([name,value])=>name===row.label&&value===projectionValue(row))) return false;
+        if(group.id==='crew'&&row.label==='Recommended roles') return false;
+        return !(inactivePrintRows[group.id]?.has(row.label)&&inactive(row.value));
+      });
+      const note=group.id==='crew'&&/^Recommended role coverage\b/.test(group.note||'') ? '' : group.note;
+      const hasAssignments=group.id==='crew'&&evaluation.complement?.some(row=>row.count!==0);
+      if(!printableRows.length&&!note&&!hasAssignments) continue;
       const section = panel(group.title || group.id); section.dataset.projectionGroup = group.id;
-      section.append(rows((group.rows || []).map(row => [row.label,projectionValue(row)])));
-      if (group.note) section.append(node('p',group.note,'print-small'));
-      overview.append(section);
+      if(printableRows.length) section.append(rows(printableRows.map(row=>[row.label,projectionValue(row)])));
+      if(note) section.append(node('p',note,'print-small'));
+      const column={systems:0,operating:0,fuel:1,crew:1}[group.id]??(extraGroup++%2);
+      columns[column].append(section);
     }
   } else {
   const systems = panel('Flight & systems');
@@ -716,9 +737,8 @@ function renderPrintSheet() {
     ['Crew payroll',money(totals.monthlySalaryCr)],['Assigned-crew support',money(totals.monthlyLifeSupportCr)],['Budgeted jump fuel',money(totals.monthlyJumpFuelCr)],
     ['Monthly budget',money(totals.monthlyOperatingCr)],
   ]),node('p','Operating budget excludes port fees, reactor fuel purchases and unassigned passenger costs.','print-small'));
-  overview.append(systems,finances);
+  columns[0].append(systems);columns[1].append(finances);
   }
-  if (overview.childElementCount) sheet.append(overview);
   const suppliesAndQuirks = node('div', undefined, 'print-grid');
   const supplies = panel('Life support supplies');
   const endurance = finite(totals.lssEnduranceDays) ? fmt(totals.lssEnduranceDays) + ' days' : totals.lssDailyUse === 0 ? 'No occupants counted' : 'Unresolved';
@@ -726,7 +746,7 @@ function renderPrintSheet() {
     ['Carried / internal capacity',fmt(totals.lssCarried) + ' / ' + fmt(totals.lssInternalCapacity) + ' LSS'],
     ['Internal stores',fmt(totals.lssInternalUnits) + ' LSS'],['Cargo stores',fmt(totals.lssCargoUnits) + ' LSS · ' + fmt(totals.lssCargoTons) + ' dT'],
     ['Consumption',fmt(totals.lssDailyUse) + ' LSS/day'],['Endurance',endurance],[finite(design.lssUnitPriceCr) ? 'Stores value at Cr ' + fmt(design.lssUnitPriceCr) + '/LSS' : 'Retail stock value',money(totals.lssStockValueCr)],
-  ]),node('p','Current crew and additional passengers determine endurance. LSS stock value is separate from construction cost. Cluster Truck p14.','print-small'));
+  ]),node('p','Endurance uses the current complement. Stores value is separate from ship cost. Cluster Truck p14.','print-small'));
   const quirks = panel('Ship quirks');
   const quirkControl = controls.find(control => control.type === 'quirks');
   const quirkOptions = quirkControl?.options || [];
@@ -743,13 +763,17 @@ function renderPrintSheet() {
   const modifiers = Object.entries(evaluation.quirks?.modifiers || {}).filter(([key,value]) => dmNames[key] && value);
   if (modifiers.length) quirks.append(node('p','Check adjustments: ' + modifiers.map(([key,value]) => dmNames[key] + ' DM' + (value > 0 ? '+' : '') + fmt(value)).join('; ') + '.','print-small'));
   quirks.append(node('p','Sensor DM above includes sensor quirks. Core Rulebook Update 2022 p188.','print-small'));
-  if (selectedQuirks.length || modifiers.length) suppliesAndQuirks.append(supplies,quirks);
+  if (selectedQuirks.length || modifiers.length) {
+    columns[0].append(supplies);columns[1].append(quirks);
+    appendOverview();
+  }
   else {
+    appendOverview();
     supplies.classList.add('print-wide');
     supplies.append(node('p','No quirks selected.','print-small'));
     suppliesAndQuirks.append(supplies);
+    sheet.append(suppliesAndQuirks);
   }
-  sheet.append(suppliesAndQuirks);
 
   const construction = panel('Construction');
   const ledger = node('table',undefined,'print-ledger');
@@ -793,9 +817,9 @@ function renderPrintSheet() {
   const scope=node('footer',undefined,'print-scope');
   const coverage = evaluation.coverage || catalogue.coverage || {};
   const implemented = (coverage.implemented || coverage.covered || []).map(coverageText).filter(Boolean);
+  const constructionScope=implemented.find(text=>/\b(?:d?tons?)\b|\bTL\d/i.test(text))||implemented[0]||'Implemented construction rules only';
   scope.append(node('p',sourceCredit + ' Ship Builder ' + (catalogue.version || 'Alpha') + '.', 'source-credit'),
-    node('p','Alpha coverage: ' + (implemented[0] || 'Implemented construction rules only.') + ' A checked result is limited to the implemented rules.'),
-    node('p','Traveller Tools maintains the web adaptation and its rules corrections. See Scope & sources for construction limits and references. Confirm referee choices before use.'));
+    node('p','Alpha · ' + constructionScope.replace(/[.;]\s*$/,'') + '. Checked status covers implemented rules. Scope, sources and Traveller Tools corrections are on screen.'));
   sheet.append(scope);
   $('print-output').classList.add('structured-ready');
 }

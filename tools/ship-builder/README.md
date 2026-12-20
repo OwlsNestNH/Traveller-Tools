@@ -24,7 +24,7 @@ The formula runtime parses the inspected spreadsheet language and reconstructs a
 
 Documented corrections include base Hull rounding, full basic-system power during jump, inherent streamlined fuel scoops, matching Jump/Hop/Skip control software, individual computer-processing limits, actual crew versus recommended duty coverage, and maintenance excluding carried craft. General software uses the primary computer; supplemental FTL programs can be assigned to the primary or secondary computer. Stored programs are checked individually, without assuming all run concurrently. `/bis` increases Jump Control capacity only.
 
-Automatic reactor sizing solves the actual operating loads, including reactor-fuel storage effects. Emergency basic-system reduction is an explicit choice. Solar output remains identified separately because mission conditions affect its availability.
+Automatic reactor sizing solves the actual operating loads, including reactor-fuel storage effects. A deliberately sized manual plant that supplies basic systems but cannot run every selected load receives an operating-allocation review, not a fabricated larger plant. A failure to supply full basic systems remains an error. Emergency basic-system reduction is an explicit jump policy. Solar output remains identified separately because mission conditions affect its availability.
 
 One actual crew/passenger complement drives salaries, occupancy, consumables and LSS. Recommendations never add people or wages automatically. Additional duties let an existing person cover another role. Published commercial, military and station recommendations, automation, and source-profile assumptions remain distinguishable.
 
@@ -48,6 +48,21 @@ Accounting days and rate-period days default to 30 as an explicit assumption; 28
 ### Quirks
 
 The dropdown contains 23 distinct choices covering all Core spacecraft-quirk outcomes (**Core Update 2022, p188**). Add and remove each explicitly. Defined numerical effects recalculate from the base design; conditional refits and narrative consequences remain visible. No age or age discount is assigned automatically.
+
+## Extra advantages and named examples
+
+**Allow additional advantages** is off by default. It relaxes the positive advantage-point allowance within the existing three component selectors. Ordinary tier eligibility, component restrictions, disadvantage budgets and numeric formulas remain. Automatic defaults stay within their normal allowance; enabling the checkbox never silently installs extra effects. Selected effects remain in place if the checkbox is turned off, with any excess becoming invalid again.
+
+An excess is a referee override, with its weighted points and source tier shown in the checks and final sheet. The selected tier retains its normal TL and price multiplier; the builder invents no fourth tier or unspecified surcharge. The Harrier’s Early Jump, Size Reduction and Stealth Jump use four points across three selections, which is the motivating example.
+
+Two published designs are available from the existing **Example designs** menu:
+
+| Example | Construction | Cargo | Complement and full LSS | Qualification |
+| --- | --- | ---: | --- | --- |
+| Harrier — HG2022 adaptation | 200t, TL15, M6/J2, Hull 88, MCr361.206 | 29.42t | 11 people; 800 LSS; 72.73 days | As-built plant remains 260 power against 287 full selected load. Extra jump-drive advantage point requires review. |
+| Ruguelka Corsair — corrected HG2022 build | 400t, TL12, M5/J2, Hull 160, MCr195.240 | 63t | 19 people; 1,600 LSS; 84.21 days | Approved cargo reconciliation retains the other principal capabilities. Cost uses the current cutter component basis. |
+
+Harrier uses *Pirates of Drinax, Book 2 (Updated), pp10–12*. Ruguelka uses the original *Aliens of Charted Space, Volume 1 (2020), p236*. Both retain visible source differences and assumptions instead of hidden balancing components. The Ruguelka cargo change combines a three-ton original arithmetic overflow with six additional tons from the current streamlined-armour rule; the latter is an edition conversion. Crew counts follow the books, room assignments are labeled illustrative, and extra combined duties are left for the user. Full LSS is an example load rather than a claim about the books’ original inventories. Source notes give the arithmetic and price-basis distinctions.
 
 ## Architecture and saved designs
 
@@ -80,7 +95,7 @@ The full published-design selector is **deferred until the working builder is ap
 
 The agreed initial book list is **Core Rulebook, Adventure Class Ships, Traders and Gunboats, and the new Aliens of Charted Space book**; its exact edition must be verified before that catalogue is prepared. Start with a small verified sample before scaling the list.
 
-Separately requested current additions are an optional **Allow additional advantages** referee override and the **Harrier** and original **Ruguelka Corsair** examples. These are under source review and are not represented as included until their construction is reconciled. Ruguelka’s published build may need corrections; original figures and any material capability trade-offs must remain visible.
+The two named examples and extra-advantages checkbox described above are approved current additions. They do not activate the deferred full book catalogue. The corrected Ruguelka’s 63-ton cargo allocation was expressly accepted; its published reference and current-rule changes remain documented.
 
 Ship deckplan work and the independent ship-design source copy remain separate from this engine and interface.
 
