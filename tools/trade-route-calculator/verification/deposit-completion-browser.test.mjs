@@ -355,7 +355,10 @@ async function catalogCase(page,result){
  const worksheet=cards.filter({has:page.getByRole('heading',{name:'Traveller Vehicle Builder',exact:true})}).getByRole('link',{name:'Alternate Worksheet',exact:true});
  assert.equal(await worksheet.getAttribute('href'),'tools/vehicle-builder/worksheet.html','The alternate worksheet is not a primary launch link or a changelog');
  assert.equal(await page.getByRole('link',{name:'Archive',exact:true}).getAttribute('href'),'archive/');
- assert.equal(result.blockedCounters.length,8,'All eight external counter images are isolated test fixtures');
+ const badges=cards.locator('.tool-visits img');
+ await badges.last().waitFor({state:'attached'});
+ assert.equal(await badges.count(),11,'All public visit badges are present');
+ assert.equal(result.blockedCounters.length,await badges.count(),'Every external visit badge is intercepted and isolated');
  await frames(page);await layout(page,result,'catalog');await capture(page,result,'beta-catalog',{fullPage:true});
  result.checks.push('Actual root catalog source shows the exact Beta heading, unchanged Launch Tool path, nine neighboring active card headings/paths (including the source-assisted Character Generator Beta and Character Sheet; Ship’s Log stays last and speculative alpha is archived) and unchanged description; nine supplemental changelog labels/paths verified separately; external counters intercepted');
 }
