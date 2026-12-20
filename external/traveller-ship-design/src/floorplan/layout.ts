@@ -1,0 +1,353 @@
+/**
+ * A first layout suggested from the manifest. FloorPlanSpec 7.9.
+ *
+ * Every component is laid down as a room of its target size along one
+ * corridor, in order from the bow: command and weapons, accommodation, the
+ * ship's systems, craft, cargo and, aft, the drives. Each room goes on
+ * whichever side of the corridor is shorter so far, so the two sides keep
+ * level. Fuel is left for the
+ * designer, since a plan need not show it (FP 3.5). A ship too long
+ * for one deck goes on to the next, with a lift amidships joining them, in a
+ * square of its own off the corridor so it does not block the way.
+ *
+ * It lays floors and the lifts between decks: no doors, which are the
+ * designer's to place, and no library pieces.
+ * Where a component is plainly one of the library's fitted rooms at its size,
+ * the room takes that room's shape, so the piece can be laid on it after:
+ * staterooms, workshops, medical bays, laboratories, briefing rooms, brigs,
+ * and common areas as lounges, and an air/raft's bay.
+ *
+ * It is a starting point to move about, not a design: the rooms are the right
+ * size and along the corridor, and the rest is the designer's.
+ */
+
+import type { Component, ComponentGroup, Manifest } from "./manifest";
+import { SQUARES_PER_STATEROOM } from "./manifest";
+import type { Deck, Fixture, FloorPlan, Owner } from "./plan";
+import { CORRIDOR, PLAN_VERSION, area, cellKey, instanceOwner } from "./plan";
+import { symbolById } from "./symbols";
+
+/** Bow to stern. */
+const FORE_TO_AFT: readonly ComponentGroup[] = [
+  "command",
+  "weapons",
+  "accommodation",
+  "systems",
+  "craft",
+  "cargo",
+  "engineering",
+];
+
+/** A stateroom is two squares along the corridor and three deep. */
+const STATEROOM_DEPTH = 3;
+
+type Side = "n" | "e" | "s" | "w";
+
+/**
+ * A library room and where its own door is, as drawn before turning: on which
+ * edge, and how far along it from the left or the top, in squares. Measured
+ * from the drawings.
+ */
+interface Fitted {
+  readonly symbol: string;
+  readonly door: { readonly edge: Side; readonly at: number };
+}
+
+const STATEROOM: Fitted = { symbol: "stateroom-1", door: { edge: "s", at: 1 } };
+
+/** Fitted rooms for the systems the sheet names, by the start of its label. */
+const FITTED_SYSTEMS: readonly (readonly [RegExp, Fitted])[] = [
+  [/^Workshop\b/, { symbol: "workshop", door: { edge: "n", at: 1 } }],
+  [/^Medical Bay\b/, { symbol: "medical-bay", door: { edge: "w", at: 1 } }],
+  [/^Laborator/, { symbol: "laboratory", door: { edge: "n", at: 2 } }],
+  [/^Briefing Room\b/, { symbol: "briefing-room", door: { edge: "w", at: 1 } }],
+  [/^Brig\b/, { symbol: "brig", door: { edge: "w", at: 0 } }],
+];
+
+/** Lounges for common areas, largest first. */
+const LOUNGES: readonly Fitted[] = [
+  { symbol: "lounge-large", door: { edge: "s", at: 1 } },
+  { symbol: "lounge", door: { edge: "w", at: 0 } },
+  { symbol: "lounge-small", door: { edge: "n", at: 1.5 } },
+];
+
+
+interface Room {
+  readonly owner: Owner;
+  readonly squares: number;
+  /** Squares back from the corridor. */
+  readonly depth: number;
+  /** Squares along the corridor. */
+  readonly width: number;
+}
+
+/**
+ * Craft drawn in their docking spaces, by the start of the craft's name: the
+ * piece and the squares of docking space each takes. An air/raft is 4 tons,
+ * so 5 of docking space, a bay two squares wide and five deep with the
+ * craft at the back and a row for the door.
+ */
+const DOCKED: readonly (readonly [RegExp, { readonly symbol: string; readonly squares: number; readonly width: number }])[] = [
+  [/^Air\/Raft\b/i, { symbol: "air-raft", squares: 10, width: 2 }],
+];
+
+const squaresOf = (fitted: Fitted): readonly [number, number] => symbolById(fitted.symbol)?.squares ?? [1, 1];
+
+/** A room the shape of a fitted room, turned so its door faces the corridor. */
+function fittedRoom(owner: Owner, fitted: Fitted): Room {
+  const [w, h] = squaresOf(fitted);
+  const across = fitted.door.edge === "n" || fitted.door.edge === "s";
+  return { owner, squares: w * h, width: across ? w : h, depth: across ? h : w };
+}
+
+/** The fitted room a component is, and how many of it, if it is plainly one at the library's size. */
+function fittedFor(component: Component): { fitted: Fitted; units: number } | undefined {
+  const fits = (fitted: Fitted) => {
+    const [w, h] = squaresOf(fitted);
+    const units = component.target / (w * h);
+    return Number.isInteger(units) && units >= 1 ? { fitted, units } : undefined;
+  };
+  if (component.key === "commonAreas") {
+    for (const lounge of LOUNGES) {
+      const found = fits(lounge);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  const system = FITTED_SYSTEMS.find(([label]) => label.test(component.label));
+  return system === undefined ? undefined : fits(system[1]);
+}
+
+/**
+ * How deep a room goes from the corridor: about half as deep as it is long,
+ * so a room reads as a room rather than a strip.
+ */
+function depthFor(squares: number): number {
+  if (squares <= 3) return squares;
+  return Math.max(2, Math.round(Math.sqrt(squares / 2)));
+}
+
+/**
+ * A room's shape: an exact rectangle, as near twice as long as it is deep
+ * as its size allows and no longer than six to one; or, where no rectangle
+ * that shape holds exactly its squares, whole columns and a part one.
+ */
+function shapeFor(squares: number): { width: number; depth: number } {
+  let best: { width: number; depth: number; off: number } | undefined;
+  for (let depth = 1; depth * depth <= squares; depth++) {
+    if (squares % depth !== 0) continue;
+    const width = squares / depth;
+    if (width / depth > MOST_ELONGATED) continue;
+    const off = Math.abs(Math.log(width / depth / 2));
+    if (best === undefined || off <= best.off) best = { width, depth, off };
+  }
+  if (best !== undefined) return { width: best.width, depth: best.depth };
+  const depth = depthFor(squares);
+  return { width: Math.ceil(squares / depth), depth };
+}
+
+/** The longest a rectangular room is drawn, to its depth. */
+const MOST_ELONGATED = 6;
+
+function roomsOf(component: Component): Room[] {
+  // Each of several rooms is laid as a room of its own, with its own owner
+  // as each stateroom has, and fitted or furnished as one would be alone.
+  if (component.key !== "staterooms" && component.rooms > 1) {
+    const each = { ...component, target: component.target / component.rooms, count: 1, rooms: 1 };
+    return Array.from({ length: component.rooms }, (_, i) =>
+      roomsOf(each).map((room) => ({ ...room, owner: instanceOwner(component.key, i + 1) })),
+    ).flat();
+  }
+  if (component.key === "staterooms") {
+    const [w, h] = squaresOf(STATEROOM);
+    const fits = w * h === SQUARES_PER_STATEROOM;
+    return Array.from({ length: component.count }, (_, i) =>
+      fits
+        ? fittedRoom(instanceOwner(component.key, i + 1), STATEROOM)
+        : {
+            owner: instanceOwner(component.key, i + 1),
+            squares: SQUARES_PER_STATEROOM,
+            depth: STATEROOM_DEPTH,
+            width: Math.ceil(SQUARES_PER_STATEROOM / STATEROOM_DEPTH),
+          },
+    );
+  }
+  // Several fitted rooms are laid as rooms of their own, of the one component.
+  const docked = component.carries === undefined || !component.label.startsWith("Docking Space")
+    ? undefined
+    : DOCKED.find(([name]) => name.test(component.carries!))?.[1];
+  if (docked !== undefined && component.target === docked.squares * component.count) {
+    return Array.from({ length: component.count }, () => ({
+      owner: component.key,
+      squares: docked.squares,
+      width: docked.width,
+      depth: docked.squares / docked.width,
+    }));
+  }
+  const found = fittedFor(component);
+  if (found !== undefined) {
+    // Several lounges and the like are each a room, numbered, so they do not run together.
+    return Array.from({ length: found.units }, (_, i) => fittedRoom(found.units > 1 ? instanceOwner(component.key, i + 1) : component.key, found.fitted));
+  }
+  const { width, depth } = shapeFor(component.target);
+  return [{ owner: component.key, squares: component.target, depth, width }];
+}
+
+/** The rooms to lay, bow first, each group in the sheet's order. */
+function roomsFor(manifest: Manifest): Room[] {
+  const rooms: Room[] = [];
+  for (const group of FORE_TO_AFT) {
+    for (const component of manifest.components) if (component.group === group && component.target > 0) rooms.push(...roomsOf(component));
+  }
+  return rooms;
+}
+
+interface Laid {
+  readonly room: Room;
+  readonly deck: number;
+  /** The first square along the corridor. */
+  readonly x: number;
+  readonly side: "north" | "south";
+}
+
+/**
+ * The longest a deck's corridor runs before the next deck is started: about
+ * twice and a half the side of a square holding the whole plan, or the
+ * longest room, whichever is more.
+ */
+function longestDeck(rooms: readonly Room[]): number {
+  const squares = rooms.reduce((sum, r) => sum + r.squares, 0);
+  const widest = rooms.reduce((most, r) => Math.max(most, r.width), 0);
+  return Math.max(widest, Math.ceil(2.5 * Math.sqrt(squares)));
+}
+
+/** The decks a layout would take by itself: as few as keep each within the longest a deck should run. */
+function sensibleDecks(rooms: readonly Room[]): number {
+  const oneDeck = arrangeWithin(rooms, Infinity);
+  return Math.max(1, Math.ceil((oneDeck.lengths[0] ?? 0) / longestDeck(rooms)));
+}
+
+/** The number of decks Suggest a layout offers for a ship. FP 7.9. */
+export function suggestedDecks(manifest: Manifest): number {
+  return sensibleDecks(roomsFor(manifest));
+}
+
+/**
+ * Rooms put on that many decks, or as many as make sense, with the decks
+ * about the same length: the shortest run that fits the rooms on no more
+ * decks than that. A deck asked for and not needed is left empty.
+ */
+function arrange(rooms: readonly Room[], wanted?: number): { laid: Laid[]; lengths: number[] } {
+  const decks = Math.max(1, Math.min(wanted ?? sensibleDecks(rooms), Math.max(1, rooms.length)));
+  const oneDeck = arrangeWithin(rooms, Infinity);
+  if (decks <= 1) return oneDeck;
+  for (let most = Math.ceil((oneDeck.lengths[0] ?? 0) / decks); ; most++) {
+    const tried = arrangeWithin(rooms, most);
+    if (tried.lengths.length <= decks) return tried;
+  }
+}
+
+/** Rooms put on decks and sides, a deck at most `most` squares long, from x = 0. */
+function arrangeWithin(rooms: readonly Room[], most: number): { laid: Laid[]; lengths: number[] } {
+  const laid: Laid[] = [];
+  const lengths: number[] = [];
+  let deck = 0;
+  let north = 0;
+  let south = 0;
+  for (const room of rooms) {
+    let side: "north" | "south" = north <= south ? "north" : "south";
+    let at = side === "north" ? north : south;
+    if (at + room.width > most && (north > 0 || south > 0)) {
+      lengths[deck] = Math.max(north, south);
+      deck += 1;
+      north = 0;
+      south = 0;
+      side = "north";
+      at = 0;
+    }
+    laid.push({ room, deck, x: at, side });
+    if (side === "north") north = at + room.width;
+    else south = at + room.width;
+  }
+  lengths[deck] = Math.max(north, south);
+  return { laid, lengths };
+}
+
+/**
+ * The squares of a room of `squares` squares, `depth` deep, starting at
+ * column x: whole columns back from the corridor, and what is left over in a
+ * last column against it, so the room keeps to its target exactly.
+ */
+function roomSquares(room: Room, x: number, corridor: number, side: "north" | "south"): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < room.squares; i++) {
+    const column = Math.floor(i / room.depth);
+    const back = i % room.depth;
+    out.push([x + column, side === "north" ? corridor - 1 - back : corridor + 1 + back]);
+  }
+  return out;
+}
+
+/**
+ * Where the lift goes along the corridor: amidships, at the middle of the
+ * shortest deck that has rooms, so it is on every deck's corridor.
+ */
+function liftColumn(lengths: readonly number[]): number {
+  const filled = lengths.filter((n) => n > 0);
+  return Math.floor(Math.min(...filled) / 2);
+}
+
+/**
+ * Rooms on the north side moved aft to leave the lift's column clear. A room
+ * that would cover it starts just past it, and the rooms after it move with
+ * it; `lengths` grows to take them.
+ */
+function makeRoomForLift(laid: readonly Laid[], lift: number, lengths: number[]): Laid[] {
+  const shift = new Map<number, number>();
+  return laid.map((entry) => {
+    if (entry.side !== "north") return entry;
+    let by = shift.get(entry.deck);
+    if (by === undefined) {
+      if (entry.x + entry.room.width <= lift) return entry;
+      by = Math.max(lift + 1 - entry.x, 0);
+      shift.set(entry.deck, by);
+    }
+    const moved = { ...entry, x: entry.x + by };
+    lengths[entry.deck] = Math.max(lengths[entry.deck]!, moved.x + entry.room.width);
+    return moved;
+  });
+}
+
+/** A suggested plan for the manifest, keeping what the old plan remembered. */
+export function suggestLayout(manifest: Manifest, remembered: FloorPlan["remembered"] = {}, deckCount?: number): FloorPlan {
+  const rooms = roomsFor(manifest);
+  const arranged = arrange(rooms, deckCount);
+  // Decks asked for beyond those the rooms filled are there, and empty, to draw on.
+  const lengths = [...arranged.lengths, ...Array.from({ length: Math.max(0, (deckCount ?? 0) - arranged.lengths.length) }, () => 0)];
+  const lift = lengths.length > 1 ? liftColumn(lengths) : undefined;
+  const laid = lift === undefined ? arranged.laid : makeRoomForLift(arranged.laid, lift, lengths);
+  // Every deck's corridor is on the same row, so decks line up over one another.
+  const corridor = laid.reduce((most, l) => (l.side === "north" ? Math.max(most, l.room.depth) : most), 0);
+  const cells: Record<string, Owner>[] = lengths.map(() => ({}));
+  const fixtures: Fixture[] = [];
+  const set = (deck: number, x: number, y: number, owner: Owner) => {
+    for (const [cx, cy] of area(x, y, 1, 1)) cells[deck]![cellKey(cx, cy)] = owner;
+  };
+
+  for (const [deck, length] of lengths.entries()) {
+    for (let x = 0; x < length; x++) set(deck, x, corridor, CORRIDOR);
+    if (length === 0) continue;
+    if (lift === undefined) continue;
+    // The lift stands in a square of its own on the bow side of the corridor,
+    // at the same place on every deck, so the decks' lifts line up.
+    set(deck, lift, corridor - 1, CORRIDOR);
+    fixtures.push({ kind: "lift", deck, x: lift, y: corridor - 1, rotation: 0 });
+  }
+  for (const { room, deck, x, side } of laid) {
+    const squares = roomSquares(room, x, corridor, side);
+    for (const [sx, sy] of squares) set(deck, sx, sy, room.owner);
+  }
+
+  const decks: Deck[] = lengths.map((_, i) => ({ name: `Deck ${i + 1}`, cells: cells[i]! }));
+  return { version: PLAN_VERSION, decks, fixtures, tiles: [], remembered };
+}
