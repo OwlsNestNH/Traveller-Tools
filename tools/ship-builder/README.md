@@ -1,0 +1,112 @@
+# Traveller Ship Builder — Alpha
+
+A compact ship construction tool for the Traveller Tools site, using the alternate robot worksheet’s visual style and the same separation between the calculation engine, application API and interface. Open `index.html` through a web server. The engine version is `2.0.0-alpha.1`; saved designs use schema 2.
+
+## Source and credit
+
+**Based on Technetium’s MGT2 High Guard Worksheet v1.30.05.** The source revision was last modified **28 November 2026** and remains unchanged. Credit is visible in the page footer, Scope & sources, and the printed ship sheet.
+
+Traveller Tools maintains the web adaptation and its documented calculation corrections. The implementation includes the source’s numerical tables, formulas and option relationships, without distributing its original export, rulebook PDFs or private campaign designs. Mechanical rules have concise source references. See [sources, corrections and boundaries](README-source.md) for direct-book checks and unresolved interpretations.
+
+## Construction scope
+
+The builder supports **5–2,000 displacement tons and TL5–30**, subject to each option’s eligibility. Its model includes **97 source tables** and **927 input anchors**, including 24 ship-user profiles. This covers the selected worksheet’s small craft, ordinary and alien ships, stations, hull variants, technology adjustments, alternate drives and power systems, fuel, control systems, computers and software, sensors, weapons and ammunition, carried craft, fittings and accommodation.
+
+Optional installations use the source’s finite slots. Add a permitted component, edit its compact collapsible block, and remove it when no longer needed. Automatic quantities and choices can be explicitly overridden and restored. Incompatible selections remain visible for correction when a prerequisite changes.
+
+The live ledger and final sheet include construction allocation, remaining cargo, price, Hull, power, fuel, required TL, crew and passengers, recurring estimates, LSS and quirks. Custom components use explicitly entered values and carry a review diagnostic.
+
+`checked` means there is no current diagnostic within implemented rules. `review` identifies an assumption or referee decision. `invalid` means a limit is exceeded or a calculation is unresolved. Complete source-catalogue coverage does not certify every possible combination or every supplement rule. The source’s unfinished features are listed in the source notes.
+
+## Calculation and operating choices
+
+The formula runtime parses the inspected spreadsheet language and reconstructs array results. It never substitutes exported cached answers. It does not run spreadsheet scripts, `eval`, `Function`, or network requests. Unknown or failed formulas remain visible errors.
+
+Documented corrections include base Hull rounding, full basic-system power during jump, inherent streamlined fuel scoops, matching Jump/Hop/Skip control software, individual computer-processing limits, actual crew versus recommended duty coverage, and maintenance excluding carried craft. General software uses the primary computer; supplemental FTL programs can be assigned to the primary or secondary computer. Stored programs are checked individually, without assuming all run concurrently. `/bis` increases Jump Control capacity only.
+
+Automatic reactor sizing solves the actual operating loads, including reactor-fuel storage effects. A deliberately sized manual plant that supplies basic systems but cannot run every selected load receives an operating-allocation review, not a fabricated larger plant. A failure to supply full basic systems remains an error. Emergency basic-system reduction is an explicit jump policy. Solar output remains identified separately because mission conditions affect its availability.
+
+One actual crew/passenger complement drives salaries, occupancy, consumables and LSS. Recommendations never add people or wages automatically. Additional duties let an existing person cover another role. Published commercial, military and station recommendations, automation, and source-profile assumptions remain distinguishable.
+
+### Life support and expenses
+
+**Cluster Truck, p14** provides physical Life Support Supplies:
+
+- Internal capacity: four LSS per hull ton.
+- Base demand: one LSS per awake person per day; 0.1 per frozen person.
+- Additional stores: 100 LSS per cargo ton.
+- Default price reference: Cr150 per LSS bought singly, editable for the actual agreed purchase price.
+
+Full internal stores or a manual total load can be selected. Overflow reduces cargo space. The final sheet shows carried stores, internal and cargo allocations, net daily use, endurance and stock value. Zero stock draw has no finite depletion time; it does not create additional inventory.
+
+Support expense separates **installed accommodation overhead** from **actual-person consumables**. The LSS checkbox selects LSS accounting; unchecked uses Core person charges. LSS mode replaces those charges with net daily stock draw × accounting days × unit price. Cabin overhead remains in either mode. Stock value is neither construction price nor an automatic initial-fill/refill charge.
+
+New designs use a **28-day operating month**: accounting days and rate-period days both default to 28. Both remain editable. Existing explicit periods are preserved, including 30-day saves; schema-1 migration retains its previous 30-day convention.
+
+For example, four standard rooms with three awake people and no biosphere cost Cr7,000 per base period under Core accounting. At Cr150/LSS over 28 days, LSS mode costs **Cr16,600**: Cr4,000 overhead plus Cr12,600 for 84 LSS. These are alternative budgets, not cumulative charges.
+
+An operating **biosphere supports two awake sophonts per ton**, including crew and passengers: up to two LSS per day, or **56 LSS over a 28-day month**. The physical benefit applies in both accounting modes and is capped at actual awake demand. Frozen occupants remain on their normal consumption rate; unused biosphere capacity does not accumulate stores. Core mode also removes Cr1,000 per covered awake person per rate period, prorated by days. LSS mode prices the remaining net units. This explicitly broadens High Guard p59’s passenger wording as the agreed integration. Unit price affects LSS expenses and stock valuation, including when set to zero; it never changes biosphere output.
+
+**Cluster Truck p14** allows negotiated reductions of 5% per positive Effect on an Average (8+) Persuade or applicable Broker check. It provides no fixed bulk LSS price. The builder keeps the single-unit Cr150 reference and accepts an entered negotiated price; it does not invent a bulk discount or roll a purchasing check.
+
+Alien accommodation, biosphere and station integrations retain visible source notes and review diagnostics where interpretation is involved. Port fees, reactor-fuel purchases and elapsed-time campaign transactions are not automatically posted.
+
+### Quirks
+
+The dropdown contains 23 distinct choices covering all Core spacecraft-quirk outcomes (**Core Update 2022, p188**). Add and remove each explicitly. Defined numerical effects recalculate from the base design; conditional refits and narrative consequences remain visible. No age or age discount is assigned automatically.
+
+## Extra advantages and named examples
+
+**Allow additional advantages** is off by default. It relaxes the positive advantage-point allowance within the existing three component selectors. Ordinary tier eligibility, component restrictions, disadvantage budgets and numeric formulas remain. Automatic defaults stay within their normal allowance; enabling the checkbox never silently installs extra effects. Selected effects remain in place if the checkbox is turned off, with any excess becoming invalid again.
+
+An excess is a referee override, with its weighted points and source tier shown in the checks and final sheet. The selected tier retains its normal TL and price multiplier; the builder invents no fourth tier or unspecified surcharge. The Harrier’s Early Jump, Size Reduction and Stealth Jump use four points across three selections, which is the motivating example.
+
+Two published designs are available from the existing **Example designs** menu:
+
+| Example | Construction | Cargo | Complement and full LSS | Qualification |
+| --- | --- | ---: | --- | --- |
+| Harrier — HG2022 adaptation | 200t, TL15, M6/J2, Hull 88, MCr361.206 | 29.42t | 11 people; 800 LSS; 72.73 days | As-built plant remains 260 power against 287 full selected load. Extra jump-drive advantage point requires review. |
+| Ruguelka Corsair — corrected HG2022 build | 400t, TL12, M5/J2, Hull 160, MCr195.240 | 63t | 19 people; 1,600 LSS; 84.21 days | Approved cargo reconciliation retains the other principal capabilities. Cost uses the current cutter component basis. |
+
+Harrier uses *Pirates of Drinax, Book 2 (Updated), pp10–12*. Ruguelka uses the original *Aliens of Charted Space, Volume 1 (2020), p236*. Both retain visible source differences and assumptions instead of hidden balancing components. The Ruguelka cargo change combines a three-ton original arithmetic overflow with six additional tons from the current streamlined-armour rule; the latter is an edition conversion. Crew counts follow the books, room assignments are labeled illustrative, and extra combined duties are left for the user. Full LSS is an example load rather than a claim about the books’ original inventories. Source notes give the arithmetic and price-basis distinctions.
+
+## Architecture and saved designs
+
+- `engine/index.mjs`: public pure construction service.
+- `engine/workbook-model.mjs`, controls, catalogue, spills and formula runtime: source calculations and live choices.
+- `engine/workbook-engine.mjs`: versioned design, documented corrections, validation and final results.
+- `engine/operations.mjs`, workbook operations, LSS and quirks: operating facts and costs.
+- `js/api.mjs`: draft management, application actions, saves, import/export and presentation data.
+- `js/app.mjs`: rendering and interaction through the API only.
+
+The separate browser store is `traveller.ship-builder.designs.v1`. Its store envelope remains version 1 while its design payloads use schema 2. Existing schema-1 ship drafts migrate in memory; opening a save does not overwrite it. Unrepresentable overflow rows remain explicit migration records instead of being discarded.
+
+Saves are explicit. Web Locks, a prior-byte check and write readback protect against stale tabs. Storage errors preserve editing and JSON export. Corrupt and future-version data are not reset. Import accepts recognized literal inputs, never supplied calculated totals or executable formulas. Export a JSON backup before changing browsers or clearing website data.
+
+## Verification
+
+Run the native suite from the repository root:
+
+```sh
+node --test tools/ship-builder/verification/*.test.mjs
+```
+
+It covers formula behavior and spill ownership, complete control/table routing, live action eligibility, independent construction fixtures, direct-book regressions, migration, accommodation and staffing, support budgets, LSS, quirks, and application storage. Tests include invalid drafts and removal restoring the original allocation.
+
+GitHub Actions installs pinned Playwright in a temporary directory and exercises the exact candidate commit. It checks browser editing, saves and recovery, JSON transfer, responsive widths, and a structured print PDF with synthetic data. Browser execution and visual review remain separate release gates; the existence of a test script is not passing evidence.
+
+## Follow-on work
+
+The full published-design selector is **deferred until the working builder is approved**. The requested compact top selector will group ships below 2,000 tons by book and tonnage, with search. A ship opens a new editable draft; a module requires compatible insertion into the current design. Templates should retain published component advantages, disadvantages and explicitly listed quirks, with book/edition/page provenance and visible reconciliation notes.
+
+The agreed initial book list is **Core Rulebook, Adventure Class Ships, Traders and Gunboats, and the new Aliens of Charted Space book**; its exact edition must be verified before that catalogue is prepared. Start with a small verified sample before scaling the list.
+
+The two named examples and extra-advantages checkbox described above are approved current additions. They do not activate the deferred full book catalogue. The corrected Ruguelka’s 63-ton cargo allocation was expressly accepted; its published reference and current-rule changes remain documented.
+
+Ship deckplan work and the independent ship-design source copy remain separate from this engine and interface.
+
+## Release and rollback
+
+The route is isolated under `tools/ship-builder/`. Reverting it removes its homepage link and code without changing another tool or its stored designs. The isolated ship store can remain intact so exported and browser-saved work is retained. The application does not edit source workbooks or rulebooks.
+
+Independent, non-commercial Traveller fan tool. The site’s copyright and usage notice applies.

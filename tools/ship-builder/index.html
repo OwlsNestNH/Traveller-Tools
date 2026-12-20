@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A compact Traveller ship construction worksheet with live tonnage, cost and power accounting, saved designs and JSON backups.">
+  <title>Traveller Ship Builder · Construction Worksheet</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#construction">Skip to ship design</a>
+  <header class="worksheet-header">
+    <div class="brand"><div class="title-line"><h1>Traveller Ship Builder</h1><span class="tag alpha">Alpha</span></div><p>High Guard construction worksheet</p></div>
+    <div class="toolbar" aria-label="Design actions">
+      <button id="new-design" type="button">New ship</button>
+      <button id="save-design" class="primary" type="button">Save design</button>
+      <a href="#design-files">Open / import</a>
+      <button id="print-design" type="button">Print sheet</button>
+      <a href="../../index.html">All tools</a>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="identity" aria-label="Ship identity">
+      <label for="ship-name">Design name<input id="ship-name" type="text" maxlength="120" autocomplete="off" placeholder="Name your ship"></label>
+      <div class="identity-status"><span id="draft-status">Loading…</span><p id="source-note" class="help"></p></div>
+    </section>
+    <p id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+    <nav id="stage-nav" class="stage-nav" aria-label="Construction sections"><a href="#construction">Worksheet</a><a href="#design-files">Design files</a></nav>
+    <div id="compact-summary" class="compact-summary" aria-label="Current design totals"></div>
+    <div class="workspace">
+      <div class="construction-column">
+        <section id="construction" class="panel construction" tabindex="-1" aria-labelledby="construction-title">
+          <header class="panel-heading"><div><p class="eyebrow">Construction ledger</p><h2 id="construction-title">Ship worksheet</h2></div><div class="worksheet-options"><label for="show-sources" class="source-toggle"><input id="show-sources" type="checkbox">Show source references</label><button id="expand-editors" type="button">Open all sections</button></div></header>
+          <p id="ledger-note" class="panel-note">Loading the construction worksheet…</p>
+          <div id="ledger"></div>
+        </section>
+        <div id="section-editors" class="section-editors" aria-label="Ship construction editors"></div>
+        <details id="design-notes" class="panel editor-section">
+          <summary>Design notes</summary>
+          <div class="editor-body"><label for="ship-notes">Notes<textarea id="ship-notes" rows="3" maxlength="5000" placeholder="Purpose, assumptions or referee decisions"></textarea></label><p class="help">Notes are saved with this design and included in its JSON backup.</p></div>
+        </details>
+      </div>
+      <aside class="panel summary" aria-labelledby="summary-title">
+        <header class="panel-heading"><h2 id="summary-title">Live ship totals</h2><span id="design-status" class="tag">Loading</span></header>
+        <div class="summary-body"><div id="summary-metrics"></div><section id="life-support" class="life-support" aria-labelledby="life-support-title" hidden><h3 id="life-support-title">Life support supplies</h3><div id="life-support-metrics"></div></section><section class="checks" aria-labelledby="checks-title"><h3 id="checks-title">Construction checks</h3><div id="issues"></div></section><details id="coverage" class="coverage"><summary>Scope &amp; sources</summary><div id="coverage-content"></div></details></div>
+      </aside>
+    </div>
+    <section id="design-files" class="panel library" aria-labelledby="files-title">
+      <header class="panel-heading"><h2 id="files-title">Design files</h2><span class="help">Saved in this browser</span></header>
+      <div class="library-body">
+        <div class="file-actions"><button id="save-copy" type="button">Save a copy</button><button id="export-design" type="button">Export JSON</button><label for="import-file" class="file-label">Import JSON<input id="import-file" type="file" accept=".json,application/json" aria-describedby="import-note"></label></div>
+        <p id="import-note" class="help">Import opens an unsaved draft. Export a JSON backup to move a design to another browser or keep a separate copy.</p>
+        <div class="load-row"><label for="saved-design">Saved designs<select id="saved-design"><option value="">Choose a saved design</option></select></label><button id="load-design" type="button" disabled>Load design</button><button id="refresh-saved" type="button">Refresh list</button></div>
+        <div class="load-row"><label for="example-design">Example designs<select id="example-design"><option value="">Choose an example</option></select></label><button id="load-example" type="button" disabled>Load example</button></div>
+        <p id="example-note" class="help"></p><p id="storage-note" class="help"></p>
+      </div>
+    </section>
+    <footer><p class="source-credit">Based on Technetium’s MGT2 High Guard Worksheet v1.30.05.</p><p>Traveller Tools web adaptation · Alpha construction coverage is listed above. <a href="../../changes/ship-builder.html">Changelog</a> · <a href="../../index.html#copyright-notice">Copyright and usage notice</a></p></footer>
+  </main>
+  <section id="print-output" aria-label="Printable ship construction sheet"><div id="print-sheet"></div><pre id="print-statblock"></pre></section>
+  <noscript><p class="panel">Ship Builder needs JavaScript to calculate and save designs.</p></noscript>
+</body>
+</html>

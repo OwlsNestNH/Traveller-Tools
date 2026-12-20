@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createExample,getExamples,evaluateDesign,applySelection,exportDesign,importDesign} from '../engine/index.mjs';
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
+
+test('Harrier retains published capabilities and explicit current-rules reconciliation',()=>{
+  const d=createExample('harrier-hg2022'),e=evaluateDesign(d);
+  assert.equal(d.autoPower,false);assert.equal(d.allowAdditionalAdvantages,true);
+  assert.equal(e.status,'review');assert.equal(e.diagnostics.some(x=>x.severity==='error'),false);
+  assert.equal(e.totals.tonnage,200);assert.equal(e.totals.hullPoints,88);
+  assert.equal(d.inputs['Main!G19'],'Thrust 6');assert.equal(d.inputs['Main!G24'],'Jump 2');
+  // Independent current-edition component sums; no hidden balancing component.
+  const componentMCr=[18,200,3.84,36,33.75,26,1.25,5,5.3,28,12,0.95,0.25,0.5,0.1,20,4,0.4,1,4,0.2,0.8];
+  near(e.totals.costCr,componentMCr.reduce((s,n)=>s+n,0)*1e6*0.9);
+  const tons=[7.68,8.4,13.5,13,40,2,10,5,15,5,1,1,1,2,2,32,4,8];
+  near(e.totals.cargoTons,200-tons.reduce((s,n)=>s+n,0));
+  assert.equal(e.totals.powerGenerated,260);assert.equal(e.totals.normalPower,287);
+  assert.equal(e.diagnostics.find(x=>x.code==='POWER_SHORTFALL').severity,'warning');
+  assert.equal(e.diagnostics.find(x=>x.code==='ADDITIONAL_ADVANTAGES').pointsUsed,4);
+  assert.equal(e.totals.crewCount,11);assert.equal(e.totals.monthlySalaryCr,37000);assert.equal(e.totals.monthlyLifeSupportCr,19000);
+  assert.equal(e.totals.lssCarried,800);assert.equal(e.totals.lssDailyUse,11);near(e.totals.lssEnduranceDays,800/11);
+  assert.equal(d.customComponents.length,0);assert.deepEqual(importDesign(exportDesign(d)),d);
+});
+
+test('Harrier extra advantages are editable and remain present when the waiver is removed',()=>{
+  const d=createExample('harrier-hg2022'),off=applySelection(d,{field:'allowAdditionalAdvantages',value:false});
+  assert.equal(off.inputs['Main!Q24'],'Stealth Jump');assert.equal(evaluateDesign(off).status,'invalid');
+  const on=applySelection(off,{field:'allowAdditionalAdvantages',value:true});assert.deepEqual(evaluateDesign(on),evaluateDesign(d));
+  const original=createExample('harrier-hg2022');d.inputs['Main!G19']='None';assert.equal(original.inputs['Main!G19'],'Thrust 6');
+});
+
+test('approved Ruguelka keeps all principal systems and uses 63 tons of mothership cargo',()=>{
+  const d=createExample('ruguelka-corsair-hg2022'),e=evaluateDesign(d);
+  assert.equal(e.status,'review');assert.equal(e.diagnostics.some(x=>x.severity==='error'),false);
+  assert.equal(e.totals.tonnage,400);assert.equal(e.totals.hullPoints,160);assert.equal(e.totals.cargoTons,63);assert.equal(e.totals.freightTons,67);
+  assert.equal(d.inputs['Main!G19'],'Thrust 5');assert.equal(d.inputs['Main!G24'],'Jump 2');assert.equal(d.inputs['Main!I8'],6);
+  assert.equal(d.inputs['Main!I143'],2);assert.equal(d.inputs['Main!I144'],3);assert.equal(d.inputs['Main!I148'],2);assert.equal(d.inputs['Main!I149'],3);
+  assert.equal(d.inputs['Main!D228'],'Modular Cutter');assert.equal(d.inputs['Main!H376'],10);assert.equal(d.inputs['Main!H387'],6);
+  // Original row sum, current computer repricing and current cutter component basis.
+  near(e.totals.costCr,(195.437-1.840+1.643)*1e6);
+  assert.equal(e.totals.fuelTons,84);assert.equal(e.totals.powerGenerated,390);assert.equal(e.totals.normalPower,313);
+  assert.equal(e.totals.crewCount,19);assert.equal(e.totals.monthlySalaryCr,47000);assert.equal(e.totals.monthlyLifeSupportCr,29000);
+  assert.equal(e.totals.lssCarried,1600);assert.equal(e.totals.lssDailyUse,19);near(e.totals.lssEnduranceDays,1600/19);
+  assert.equal(d.allowAdditionalAdvantages,false);assert.equal(d.quirks.length,0);assert.equal(d.customComponents.length,0);
+  assert.deepEqual(importDesign(exportDesign(d)),d);
+});
+
+test('named examples carry explicit source and assumption notes without private references',()=>{
+  const entries=getExamples();assert.ok(entries.some(x=>x.id==='harrier-hg2022'));assert.ok(entries.some(x=>x.id==='ruguelka-corsair-hg2022'));
+  for(const id of ['harrier-hg2022','ruguelka-corsair-hg2022']){
+    const d=createExample(id);assert.match(d.notes,/berthing/i);assert.match(d.notes,/LSS/);
+    assert.deepEqual([d.accountingDays,d.ratePeriodDays],[28,28]);
+    assert.doesNotMatch(exportDesign(d),/drive\.google|docs\.google|\/workspace\/|file_id/);
+  }
+});
