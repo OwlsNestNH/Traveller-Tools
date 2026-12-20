@@ -18,6 +18,8 @@ Automatic values are marked **Auto**. Where the existing API permits an override
 
 **Options & references** is a read-only companion view. Browse a section, component and setting to see its choices, availability and recorded book/page references. Each worksheet row links to its options, and **Back to worksheet** returns to the relevant editable setting. Reference browsing does not change a design or write a save. Book/page mappings come from the source workbook’s option tables and the existing control sources; missing, ambiguous and house-rule references are identified rather than invented. This index is not an additional independent rulebook audit.
 
+The ten uncertain **Reserved source inputs** are omitted from the worksheet and its section menu, including **All option rows**. Their source cells and current values remain available under **Options & references → Advanced source inputs**. Existing values are preserved in saves and exports; returning from these references focuses the worksheet heading.
+
 The live ledger and final sheet include construction allocation, remaining cargo, price, Hull, power, fuel, required TL, crew and passengers, recurring estimates, LSS and quirks. Custom components use explicitly entered values and carry a review diagnostic.
 
 `checked` means there is no current diagnostic within implemented rules. `review` identifies an assumption or referee decision. `invalid` means a limit is exceeded or a calculation is unresolved. Complete source-catalogue coverage does not certify every possible combination or every supplement rule. The source’s unfinished features are listed in the source notes.

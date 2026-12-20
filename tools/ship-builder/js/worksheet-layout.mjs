@@ -3,6 +3,10 @@
 const excludedFields = new Set(['name', 'notes']);
 const advancedColumns = new Set(['N', 'O', 'P', 'Q']);
 
+// Keep reserved source values in the model and reference browser, without
+// presenting uncertain spreadsheet placeholders as construction controls.
+export const isWorksheetStage = stage => stage?.id !== 'advanced-source-inputs' && stage?.rows?.length > 0;
+
 const mainCell = field => {
   const match = /^Main!\$?([A-Z]+)\$?(\d+)$/.exec(String(field ?? ''));
   return match ? {column:match[1], row:Number(match[2])} : null;

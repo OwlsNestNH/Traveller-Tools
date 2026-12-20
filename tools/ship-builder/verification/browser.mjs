@@ -145,7 +145,8 @@ try {
   equal('default maintenance is Cr2960.83', summary['Monthly maintenance'], 'Cr 2,960.83');
   equal('the first view opens only the main hull, drive and power worksheet groups',await page.locator('#ledger > #section-editors > details[open]').evaluateAll(rows=>rows.map(row=>row.dataset.section)),['hull','drives','power']);
   equal('construction navigation has only the worksheet and option-reference views',await page.locator('#stage-nav > button').allTextContents(),['Worksheet','Options & references']);
-  check('all source stages are available in the worksheet jump menu',await page.locator('#jump-section option').count()>=23);
+  equal('supported construction stages remain available in the worksheet jump menu',await page.locator('#jump-section option').count(),22);
+  equal('reserved source inputs are absent from the normal worksheet and jump menu',await page.locator('#section-advanced-source-inputs, #jump-section option[value="advanced-source-inputs"]').count(),0);
   for(const stage of ['screens','ammunition','protection','subcraft','options','crew','cargo']) check(stage + ' worksheet group is offered',await page.locator('#jump-section option[value="'+stage+'"]').count()===1);
   check('every displayed construction input belongs to a worksheet row or the global design option',await page.locator('[data-field]').evaluateAll(inputs=>inputs.length>0&&inputs.every(input=>input.closest('#ledger tr[data-worksheet-row], #worksheet-design-options [data-worksheet-row]'))));
   equal('additional-advantages checkbox is rendered exactly once',await page.locator('[data-field="allowAdditionalAdvantages"]').count(),1);
@@ -171,6 +172,10 @@ try {
   equal('collapsing optional rows restores the compact hull worksheet',await page.locator('#section-hull tr[data-worksheet-row]').count(),fittedHullRows);
   await page.locator('#show-all-rows').check();
   check('All option rows exposes the remaining source rows without another editor',await page.locator('#section-hull tr[data-worksheet-row]').count()>fittedHullRows);
+  await page.locator('#expand-editors').click();
+  check('All option rows and Open all sections open construction sections without revealing the reserved editor',await page.locator('#section-editors > details').evaluateAll(sections=>sections.length>0&&sections.every(section=>section.open))&&await page.locator('#section-advanced-source-inputs, #jump-section option[value="advanced-source-inputs"], #ledger [data-field="Main!N143"]').count()===0);
+  await page.locator('#expand-editors').click();
+  await openStage('hull');
   await page.locator('#show-all-rows').uncheck();
   equal('turning off All option rows restores the compact worksheet',await page.locator('#section-hull tr[data-worksheet-row]').count(),fittedHullRows);
   await openStage('life-support');
@@ -216,6 +221,21 @@ try {
   equal('a records reference is read-only',await page.locator('#option-references [data-field], #option-references [data-parent-field]').count(),0);
   await page.locator('#reference-back').click();await ready();
   equal('Back to worksheet gives an empty record list a usable keyboard target',await page.evaluate(()=>document.activeElement.id),'records-custom-customComponents-add');
+  await page.locator('#view-references').click();
+  await page.locator('#reference-section').selectOption('advanced-source-inputs');
+  const reservedFields=['N23','N33','N129','N143','N148','N153','N158','N163','N168','N178'].map(cell=>'Main!'+cell);
+  equal('references retain all ten reserved source fields',await page.locator('#reference-setting option').evaluateAll(options=>options.map(option=>option.value)),reservedFields);
+  const reservedEvidence=[];
+  for(const name of reservedFields){
+    await page.locator('#reference-setting').selectOption(name);
+    const details=(await page.locator('#option-references .reference-details').allTextContents()).join(' ');
+    const provenance=(await page.locator('#option-references .reference-provenance').allTextContents()).join(' ');
+    reservedEvidence.push([name,/Current: Not set/.test(details)&&/Mode: reserved/.test(details),provenance.includes(name)]);
+  }
+  equal('each reserved field retains its blank value, reserved status and source cell',reservedEvidence,reservedFields.map(name=>[name,true,true]));
+  equal('reserved source references provide no editable design controls',await page.locator('#option-references [data-field], #option-references [data-parent-field]').count(),0);
+  await page.locator('#reference-back').click();await ready();
+  equal('reserved references return to the worksheet without a dead section target',await page.evaluate(()=>document.activeElement.id),'construction');
   equal('browsing options and sources cannot change the draft',(await exportDesign()).design,beforeReferences);
   equal('browsing options and sources leaves saved bytes unchanged',await page.evaluate(key=>localStorage.getItem(key),storeKey),savedBeforeReferences);
   equal('reference navigation does not mark the design dirty',await page.locator('#draft-status').textContent(),statusBeforeReferences);
@@ -527,7 +547,12 @@ try {
   await change('life-support','accountingDays',28);
   await change('life-support','ratePeriodDays',28);
   await fill('ship-name','CI reference ship');
-  const portable = await exportDesign();
+  let portable = await exportDesign();
+  const reservedValue='CI retained source value';
+  portable.design.inputs['Main!N143']=reservedValue;
+  await importBytes(JSON.stringify(portable.design),portable.design.name);
+  portable=await exportDesign();
+  equal('a nonblank reserved override survives import and export',portable.design.inputs['Main!N143'],reservedValue);
   check('download supplies an actual JSON filename', portable.filename.endsWith('.json'));
   equal('export retains the selected LSS accounting mode',portable.design.consumablesMode,'lss');
   equal('export retains the chosen 28-day periods',[portable.design.accountingDays,portable.design.ratePeriodDays],[28,28]);
@@ -547,6 +572,12 @@ try {
   await page.locator('#load-design').click();
   await page.getByText('Saved ship loaded.',{exact:true}).waitFor();
   equal('reload and named load preserve the complete design', (await exportDesign()).design, portable.design);
+  equal('a saved reserved override stays hidden from the worksheet',await page.locator('#section-advanced-source-inputs, #jump-section option[value="advanced-source-inputs"], #ledger [data-field="Main!N143"]').count(),0);
+  await page.locator('#view-references').click();
+  await page.locator('#reference-section').selectOption('advanced-source-inputs');
+  await page.locator('#reference-setting').selectOption('Main!N143');
+  check('reserved references identify the retained saved value and source cell',await page.locator('#option-references').evaluate((pane,value)=>pane.querySelector('.reference-heading')?.textContent.includes('Main!N143')&&[...pane.querySelectorAll('.reference-details')].some(node=>node.textContent.includes('Current: '+value))&&pane.textContent.includes('Mode: retained source override'),reservedValue));
+  await page.locator('#reference-back').click();await ready();
   equal('loaded LSS remains 350 days', (await metrics('#life-support-metrics')).Endurance, '350 days');
   await openStage('life-support');
   check('named save and reload retain the checked Use LSS choice',await page.getByRole('checkbox',{name:'Use LSS',exact:true}).isChecked());

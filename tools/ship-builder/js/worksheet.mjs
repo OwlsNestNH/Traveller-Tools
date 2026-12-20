@@ -1,4 +1,4 @@
-import {worksheetControlLabel} from './worksheet-layout.mjs';
+import {worksheetControlLabel, isWorksheetStage} from './worksheet-layout.mjs';
 
 // The worksheet is the editor. Every value and result is supplied by the API.
 const node = (tag, text, className) => {
@@ -253,7 +253,7 @@ export function renderEditableWorksheet(model, view, hooks) {
     wrapper.append(options);
   }
   const globalRows = new Set(globals.map(item => item.row));
-  for (const original of model.stages.filter(stage => stage.rows.length)) {
+  for (const original of model.stages.filter(isWorksheetStage)) {
     const stage = {...original,rows:original.rows.filter(row => !globalRows.has(row))};
     if (!stage.rows.length) continue;
     const details = node('details', undefined, 'worksheet-section');
