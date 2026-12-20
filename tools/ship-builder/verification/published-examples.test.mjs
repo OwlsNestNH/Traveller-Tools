@@ -61,3 +61,42 @@ test('Core Launch preserves published construction and starts as an independent 
   launch.inputs['Main!G4'] = 30;
   assert.equal(createExample('launch-core2022').inputs['Main!G4'], 20);
 });
+
+
+test('stock catalogue tranche loads independent current-rules reconstructions',()=>{
+  const cases=[
+    ['sulieman-hg2022',100,2,2,60,23,11,3,41.045],
+    ['seeker-hg2022',100,2,2,60,21,30,3,38.115],
+    ['seeker-core2022',100,2,2,60,21,25,3,37.595],
+    ['serpent-hg2022',100,2,2,60,22,7.16,3,46.965],
+    ['marava-hg2022',200,1,2,90,41,57,5,60.148],
+    ['hero-hg2022',200,1,2,75,41,65,4,58.045],
+    ['far-trader-core2022',200,1,2,90,41,62,5,59.245],
+    ['beowulf-hg2022',200,1,1,75,21,81,4,51.38],
+    ['free-trader-core2022',200,1,1,75,21,80,5,51.48],
+    ['subsidised-merchant-hg2022',400,1,1,135,41,201,5,87.31]
+  ];
+  const entries=getExamples();
+  for(const [id,tons,thrust,jump,power,fuel,cargo,crew,rawMCr] of cases){
+    const entry=entries.find(x=>x.id===id);
+    assert.ok(entry,id);
+    assert.equal(entry.tons,tons,id);
+    assert.ok(entry.book && entry.page,id);
+    const d=createExample(id),e=evaluateDesign(d);
+    assert.equal(d.inputs['Main!G19'],'Thrust '+thrust,id);
+    assert.equal(d.inputs['Main!G24'],'Jump '+jump,id);
+    assert.equal(d.autoPower,false,id);
+    assert.equal(e.totals.tonnage,tons,id);
+    assert.equal(e.totals.powerGenerated,power,id);
+    assert.equal(e.totals.fuelTons,fuel,id);
+    near(e.totals.cargoTons,cargo);
+    assert.equal(e.totals.crewCount,crew,id);
+    near(e.totals.constructionCostCr,rawMCr*1e6);
+    assert.equal(d.customComponents.length,0,id);
+    assert.deepEqual(importDesign(exportDesign(d)),d,id);
+    d.inputs['Main!G4']=tons+1;
+    assert.equal(createExample(id).inputs['Main!G4'],tons,id);
+  }
+  assert.match(createExample('sulieman-hg2022').notes,/Core Rulebook Update 2022 p\. 190/);
+  assert.match(createExample('subsidised-merchant-hg2022').notes,/Core Rulebook Update 2022 p\. 210/);
+});
