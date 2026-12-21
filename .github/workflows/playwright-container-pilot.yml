@@ -125,6 +125,10 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
+      # Checkout's safe.directory is written under a temporary HOME. Trust only
+      # this runner-mounted workspace for subsequent commands; never use '*'.
+      - name: Trust exact mounted checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Check Python availability
         id: python
         run: |
